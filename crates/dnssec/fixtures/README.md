@@ -1,6 +1,10 @@
 # Test fixtures
 
 - `test_rsa_key.json`: throwaway RSA key made for the synthetic test chain.
+- `live_cloudflare_com_2026-12-22.json`: the DNSSEC chain from the root to the
+  `_dmarc.cloudflare.com` TXT record, captured by `prover` on 2026-12-22 at
+  12:50:14 UTC. Tests verify it at that time; its first signature expired the
+  next day.
 - `root-anchors.xml`: published by IANA at
   <https://data.iana.org/root-anchors/root-anchors.xml>, fetched 2026-12-22.
 - `ens_2019.json`: real DNSSEC record sets for `_ens.ethlab.xyz` from March 2019,
