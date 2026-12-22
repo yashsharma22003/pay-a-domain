@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/dnssec"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[profile.release]
+overflow-checks = true
+panic = "abort"
+
+# Test-only crypto crates are far too slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 3
