@@ -118,15 +118,16 @@ The clerk's signer gets only this rule. The admin signers hold the approval rule
 | Email with a new wallet address | Refused: address is not linked to an approved domain |
 | Lookalike domain with valid DNSSEC (`acme-pay.com`) | Refused: domain not approved |
 | Tampered record or forged RSA signature | Refused by the Registry |
-| Expired or replayed old proof | Refused by the Registry |
+| Expired proof, or an old one replayed after a newer one was proven | Refused by the Registry |
 | Skipping the app and calling the token directly | Refused by the policy |
 | Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
 | Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
+| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it |
 | Admin keys stolen | **Not stopped** |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
 
-The last three go in the README as stated limits.
+The last four go in the README as stated limits.
 
 ## 8. What I have already checked
 
