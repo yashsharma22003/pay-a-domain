@@ -1,0 +1,167 @@
+# Spec: Pay a Domain
+
+Draft 2, 22 Dec 2026. For Stellar Hacks: Full Orbit. Planning document: nothing described here is built yet.
+
+## 1. What we are building
+
+**Pay `acme.com`, not `GB7X…`.** A Stellar contract finds the address that the domain published and checks it. A company's account then refuses to pay any address that is not published by a domain it approved.
+
+The proof is the domain's own DNSSEC signatures, checked inside a Stellar contract from the DNS root key down. Nobody runs an oracle, a directory or a vouching service.
+
+**User:** a finance team paying suppliers in USDC. **Attack stopped:** "we changed our wallet, please use this one", sent from a hacked or lookalike email.
+
+**Pitch line:** "Pay a domain, not an address."
+
+**Why not a list of approved addresses?** A list fails when it has to be updated, because the employee updating it relies on the same email the attacker wrote. Here the address changes only when the supplier's own DNS changes. The demo must show this case.
+
+## 2. How a payment works
+
+1. Acme adds one DNS record: `_stellar-pay.acme.com TXT "v=sp1; net=testnet; addr=G..."`. Its DNS provider signs it.
+2. The company's admins approve the domain `acme.com` once.
+3. The payment clerk enters `acme.com` and an amount.
+4. The app fetches the signature chain and submits it to the Registry contract, which checks it and stores the address. Anyone may submit a proof, because a proof is either valid or not.
+5. The clerk signs a normal USDC transfer. The account's policy checks the recipient against the Registry and allows or refuses it.
+
+Steps 4 and 5 are separate transactions. The app hides this.
+
+## 3. Components
+
+| Part | What it is | Built with |
+|---|---|---|
+| `dnssec` | Pure Rust `no_std` library: record parser, chain rules, RSA. No storage | Rust, tested natively and as Wasm |
+| `registry` | Contract: checks proofs, stores domain to address | Soroban SDK 30 |
+| `payee-policy` | Contract: policy for OpenZeppelin smart accounts | `stellar-accounts` 0.8.0, which requires SDK 28 |
+| `account` | Thin OpenZeppelin smart account | same |
+| `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order, builds the call | Node 22, JS SDK 17 |
+| `web` | One screen: pay a domain, then the fake wallet-change attack | React, Stellar Wallets Kit |
+
+`registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. SDK 28 contracts should run on Protocol 30; milestone 4 proves it.
+
+## 4. The proof
+
+For a `.com` domain, six signed record sets in this order:
+
+| # | Record set | Signed by | Algorithm |
+|---|---|---|---|
+| 1 | Root keys (DNSKEY) | Root key, matched to the stored anchor | RSA-2048 |
+| 2 | `com` DS | Root zone key | RSA-2048 |
+| 3 | `com` keys | `com` key, matched to 2 | P-256 |
+| 4 | `acme.com` DS | `com` zone key | P-256 |
+| 5 | `acme.com` keys | `acme.com` key, matched to 4 | P-256 |
+| 6 | `_stellar-pay.acme.com` TXT | `acme.com` zone key | P-256 |
+
+**Supported in version 1:** algorithm 13 (P-256) and algorithm 8 (RSA) with 2048-bit keys and exponent 65537; SHA-256 DS digests. Anything else returns a clear error. Some zones still use smaller RSA keys and will not work.
+
+**Root anchor:** KSK-2024, key tag 38696, SHA-256 digest `683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16`. I took this from the Unbound source. Check it against IANA's published `root-anchors.xml` before deploying.
+
+## 5. Rules the verifier must enforce
+
+Each rule gets at least one test that breaks it.
+
+**Chain**
+1. Every step is checked only against keys proven by the step before.
+2. The signer name must equal the zone that owns the key. A DS for a zone must come from its parent.
+3. Match the key tag, algorithm, protocol value 3 and zone flag. Reject keys marked revoked.
+4. Step order and record types are fixed. The last must be a TXT at exactly `_stellar-pay.<zone>`.
+
+**Parsing**
+5. Every length is checked before reading. No leftover bytes.
+6. All records in a set share one name, type and class.
+7. Names must already be lowercase. Reject compression pointers, wildcards (label count mismatch) and CNAMEs.
+8. Exactly one payment string per network. Unknown fields are an error. `addr=none` is valid and means "stop paying this domain"; it takes effect at once.
+
+**Signatures**
+9. RSA: rebuild the whole padded block and compare all 256 bytes. Never parse the padding. This is the class of flaw that hit ENS.
+10. RSA: reject a signature value that is not below the modulus.
+11. P-256: Stellar's built-in check rejects "high S" signatures, which DNS servers may legitimately produce. Convert S to its low form first. **Without this, roughly half of real signatures would fail at random.**
+
+**Time**
+12. The ledger time must be inside every signature's validity window.
+13. A binding expires at the earliest expiry in the chain, and never more than 7 days after it was proven. Some domains sign for years: a real test record I used was valid for about 15.
+14. A newer TXT signature replaces an older one. An older one is refused, so a retired address cannot be replayed over a new one. If the signing times are equal but the address differs, refuse.
+
+## 6. Contract interfaces
+
+**Registry**
+- `__constructor(anchors, network)`
+- `prove(chain) -> Binding`: open to anyone
+- `resolve(domain) -> Option<Binding>`: returns nothing once expired
+
+`Binding = { address, since, signed_at, expires_at }`. `since` resets only when the address changes. It must survive expiry, so re-proving the same address does not restart the waiting period.
+
+There is no admin and no upgrade function. In version 1 a new root key means deploying a new Registry. Automatic root key rollover (RFC 5011) is a stretch goal.
+
+**Payee policy**, stored per smart account
+- `approve_domain` / `remove_domain`: company admins only
+- `link(domain)`: open to anyone; records which approved domain an address belongs to, after checking the Registry
+- `enforce(...)`: called by the smart account on each payment
+
+**`enforce` allows a payment only if all of these hold**
+1. The call is `transfer` on an allowed token, from this account, with a positive amount. `approve`, `burn` and everything else are refused.
+2. The recipient is linked to a domain that is still approved. Muxed addresses are reduced to their base address first.
+3. The Registry still resolves that domain to this address, and it has not expired.
+4. The address has been in place longer than the waiting period: 48 hours by default, 60 seconds in the demo.
+
+OpenZeppelin's existing spending limit policy sits on the same rule, so a stolen clerk key cannot drain the account to a real supplier.
+
+The clerk's signer gets only this rule. The admin signers hold the approval rule. **A leftover default rule on the account would bypass everything**, so setup must create none, and a test must prove it.
+
+## 7. Attacks
+
+| Attack | Result |
+|---|---|
+| Email with a new wallet address | Refused: address is not linked to an approved domain |
+| Lookalike domain with valid DNSSEC (`acme-pay.com`) | Refused: domain not approved |
+| Tampered record or forged RSA signature | Refused by the Registry |
+| Expired or replayed old proof | Refused by the Registry |
+| Skipping the app and calling the token directly | Refused by the policy |
+| Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
+| Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
+| Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
+| Admin keys stolen | **Not stopped** |
+| DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
+
+The last three go in the README as stated limits.
+
+## 8. What I have already checked
+
+| Check | Result |
+|---|---|
+| RSA-2048 in contract code | 23.9M CPU instructions, 5.5 KB contract, tampered signature refused |
+| Same code on **real DNS data** | Three real signed record sets from 2019 verified: root keys, `xyz` DS, `xyz` keys. They come from ENS's public test file |
+| P-256, built in | 3.3M instructions |
+| Signatures for one `.com` proof | About 61M of 400M allowed, before parsing |
+| High-S signatures | Refused by Stellar's host code, confirmed in source |
+| Policy hook | Receives the token call and can refuse it, confirmed in OpenZeppelin source |
+
+**Not checked yet:** a current live chain (this environment cannot reach DNS servers), the cost of parsing, and the policy running on testnet.
+
+## 9. Milestones
+
+| Day (IST) | Build | Done when |
+|---|---|---|
+| **1. Wed 23 Dec** | `dnssec`: parser, RSA, chain rules. `prover` fetching live chains | A live `.com` chain verifies in a local test. The 2019 ENS chain is used for parsing and signature tests |
+| **2. Thu 24 Dec** | `registry` with time and replay rules | **Go or no-go:** our own real domain is proven on testnet, under 200M instructions |
+| **3. Fri 25 Dec** | Attack tests, fuzzing, comparison with a standard DNSSEC library | Every rule in section 5 has a failing-input test |
+| **4. Sat 26 Dec** | `payee-policy` and `account` | Testnet hashes for one allowed payment and four refused ones |
+| **5. Sun 27 Dec** | `web`: one screen. Daily job that re-proves the demo domain | Full flow in a browser |
+| **6. Mon 28 Dec** | One-command demo, README, claims check, submit | A clean clone runs, and the entry is on DoraHacks |
+| **7. Tue 29 Dec** | Buffer | Fixes only. Last change by 20:00 IST; entries close 30 Dec, 01:30 IST |
+
+**If day 2 fails:** switch to a simpler design, where the payee's domain signs the name check itself. Days 4 to 6 stay the same.
+
+**Cut first if late, in this order:** attack page polish, muxed address support, demo video. **Never cut:** section 5 tests, the one-command demo.
+
+**Stretch only:** automatic root key rollover, more RSA key sizes, caching the `.com` step.
+
+## 10. Making it easy to judge
+
+- `make demo` runs with no wallet and no domain: it replays a recorded chain at a fixed time in a local test, then shows the attacks failing. It also prints the testnet hashes.
+- `make demo-live DOMAIN=...` proves any supported domain that has the record.
+- Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job re-proves the demo domain daily through the judging period. Anyone may submit proofs, so it needs only a throwaway testnet key.
+- README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
+- README says the code is unaudited and testnet only.
+
+## Sources
+
+[RFC 4034](https://www.rfc-editor.org/rfc/rfc4034) and [RFC 4035](https://www.rfc-editor.org/rfc/rfc4035) (DNSSEC), [RFC 5011](https://www.rfc-editor.org/rfc/rfc5011) (root key rollover), [ENS verifier code](https://github.com/ensdomains/ens-contracts/tree/staging/contracts/dnssec-oracle), [ENS fix proposal](https://docs.ens.domains/dao/proposals/6.35), [Verisign's plan to move .com to P-256](https://blog.apnic.net/2023/09/19/verisign-to-update-dnssec-algorithm/), [IANA root key practice statement](https://www.iana.org/dnssec/procedures/ksk-operator/ksk-dps-20261007.html), [Cloudflare DNSSEC troubleshooting](https://developers.cloudflare.com/dns/dnssec/troubleshooting/)
