@@ -13,7 +13,7 @@ fn signing_key() -> (SigningKey, Vec<u8>) {
 }
 
 /// `order - s`, computed independently of the code under test.
-fn flip_s(signature: &[u8]) -> Vec<u8> {
+pub fn flip_s(signature: &[u8]) -> Vec<u8> {
     use num_bigint::BigUint;
     let order = BigUint::parse_bytes(
         b"ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551",

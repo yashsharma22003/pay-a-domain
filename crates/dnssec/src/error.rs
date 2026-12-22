@@ -42,4 +42,53 @@ pub enum Error {
     BadSignature = 23,
     /// The P-256 key is not 64 bytes.
     InvalidP256Key = 24,
+
+    // Chain
+    /// The proof does not have exactly six steps.
+    WrongStepCount = 30,
+    /// A set is for a name this step does not allow.
+    WrongOwner = 31,
+    /// The signer is not the zone that must sign this set.
+    WrongSigner = 32,
+    /// The signature algorithm is neither 8 nor 13.
+    UnsupportedAlgorithm = 33,
+    /// No proven key has the RRSIG's key tag and algorithm.
+    KeyNotFound = 34,
+    /// Two proven keys fit the RRSIG. Trying both is unsafe where a failed
+    /// signature check aborts, so neither is used.
+    AmbiguousKey = 35,
+    /// The signing key's protocol field is not 3.
+    WrongKeyProtocol = 36,
+    /// The signing key does not have the zone flag.
+    NotZoneKey = 37,
+    /// The signing key is marked revoked.
+    RevokedKey = 38,
+    /// The parent has no SHA-256 DS (or anchor) for the signing key.
+    NoTrustedDigest = 39,
+    /// The parent's DS (or anchor) digest is for a different key.
+    DigestMismatch = 40,
+
+    // Time
+    /// The current time does not fit DNSSEC's 32-bit timestamps.
+    TimeOutOfRange = 50,
+    /// A signature's inception is in the future.
+    NotYetValid = 51,
+    /// A signature has expired.
+    Expired = 52,
+    /// The TXT signature is older than the one already accepted.
+    OlderThanCurrent = 53,
+    /// Same signing time as the accepted TXT, but different content.
+    ConflictsWithCurrent = 54,
+
+    // Payment string
+    /// Not `v=sp1` followed by one `net` and one `addr` field.
+    InvalidPayment = 60,
+    UnknownField = 61,
+    UnknownNetwork = 62,
+    /// Not a valid `G...` address or `none`.
+    InvalidAddress = 63,
+    /// Two payment strings for one network.
+    DuplicatePayment = 64,
+    /// No payment string for the requested network.
+    NoPayment = 65,
 }

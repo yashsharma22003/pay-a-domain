@@ -161,6 +161,14 @@ fn cname_is_refused() {
     assert_eq!(error(&set), Error::UnexpectedType);
 }
 
+// Rule 4: the RRSIG covers another type, although the records are TXT.
+#[test]
+fn covered_type_must_match() {
+    let mut set = txt_set();
+    set.type_covered = TYPE_DS;
+    assert_eq!(error(&set), Error::UnexpectedType);
+}
+
 #[test]
 fn canonical_order_is_required() {
     let mut set = txt_set();

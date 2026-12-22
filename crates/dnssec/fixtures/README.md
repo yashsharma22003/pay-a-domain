@@ -1,6 +1,8 @@
 # Test fixtures
 
 - `test_rsa_key.json`: throwaway RSA key made for the synthetic test chain.
+- `root-anchors.xml`: published by IANA at
+  <https://data.iana.org/root-anchors/root-anchors.xml>, fetched 2026-12-22.
 - `ens_2019.json`: real DNSSEC record sets for `_ens.ethlab.xyz` from March 2019,
   taken from the ENS test suite (URL inside the file). Data only, no code.
   Used under the MIT licence below.

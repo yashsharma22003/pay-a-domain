@@ -8,17 +8,23 @@
 #[cfg(test)]
 extern crate std;
 
+mod chain;
 mod crypto;
 mod error;
 mod name;
 pub mod p256;
+pub mod payment;
 mod reader;
 mod record;
 pub mod rsa;
 
+pub use chain::{
+    check_replacement, verify, Anchor, Proof, SignedSet, MAX_BINDING_SECONDS, ROOT_KSK_2024,
+};
 pub use crypto::Crypto;
 pub use error::Error;
 pub use name::Name;
+pub use payment::{Network, Payment};
 pub use record::{
     DnsKey, Ds, Record, RrSet, Rrsig, ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256, TYPE_DNSKEY,
     TYPE_DS, TYPE_TXT,
