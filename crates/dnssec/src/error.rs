@@ -30,4 +30,14 @@ pub enum Error {
     NotCanonicalOrder = 12,
     /// DNSKEY, DS or TXT data has an impossible shape.
     InvalidRecord = 13,
+
+    // Signatures
+    /// The RSA key is not 2048 bits with exponent 65537.
+    UnsupportedRsaKey = 20,
+    /// The signature has the wrong length for its algorithm.
+    SignatureLength = 21,
+    /// A signature value is not below the modulus or curve order, or is zero.
+    SignatureOutOfRange = 22,
+    /// The signature does not match the data and key.
+    BadSignature = 23,
 }

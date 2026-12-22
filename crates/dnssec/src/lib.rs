@@ -12,6 +12,7 @@ mod error;
 mod name;
 mod reader;
 mod record;
+pub mod rsa;
 
 pub use error::Error;
 pub use name::Name;
