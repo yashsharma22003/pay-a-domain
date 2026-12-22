@@ -8,12 +8,15 @@
 #[cfg(test)]
 extern crate std;
 
+mod crypto;
 mod error;
 mod name;
+pub mod p256;
 mod reader;
 mod record;
 pub mod rsa;
 
+pub use crypto::Crypto;
 pub use error::Error;
 pub use name::Name;
 pub use record::{

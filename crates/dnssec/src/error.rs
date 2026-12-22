@@ -40,4 +40,6 @@ pub enum Error {
     SignatureOutOfRange = 22,
     /// The signature does not match the data and key.
     BadSignature = 23,
+    /// The P-256 key is not 64 bytes.
+    InvalidP256Key = 24,
 }

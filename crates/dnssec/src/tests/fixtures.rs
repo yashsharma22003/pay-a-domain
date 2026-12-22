@@ -1,4 +1,5 @@
 use num_bigint::BigUint;
+use p256::ecdsa::{signature::Verifier, Signature, VerifyingKey};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{string::String, vec::Vec};
@@ -74,4 +75,23 @@ pub fn fixed(value: &BigUint) -> [u8; 256] {
     let mut out = [0; 256];
     out[256 - bytes.len()..].copy_from_slice(&bytes);
     out
+}
+
+/// Verifies with the `p256` crate, but refuses high `s` as Stellar does.
+pub struct TestCrypto;
+
+impl crate::Crypto for TestCrypto {
+    fn sha256(&self, data: &[u8]) -> [u8; 32] {
+        sha256(data)
+    }
+
+    fn verify_p256(&self, public_key: &[u8; 65], message: &[u8], signature: &[u8; 64]) -> bool {
+        let Ok(key) = VerifyingKey::from_sec1_bytes(public_key) else {
+            return false;
+        };
+        let Ok(signature) = Signature::from_slice(signature) else {
+            return false;
+        };
+        signature.normalize_s() == signature && key.verify(message, &signature).is_ok()
+    }
 }
