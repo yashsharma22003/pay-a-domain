@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 2, 22 Dec 2026. For Stellar Hacks: Full Orbit. Planning document: nothing described here is built yet.
+Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Planning document: nothing described here is built yet.
 
 ## 1. What we are building
 
@@ -141,11 +141,11 @@ The last three go in the README as stated limits.
 | Day (IST) | Build | Done when |
 |---|---|---|
 | **1. Wed 23 Dec** | `dnssec`: parser, RSA, chain rules. `prover` fetching live chains | A live `.com` chain verifies in a local test. The 2019 ENS chain is used for parsing and signature tests |
-| **2. Thu 24 Dec** | `registry` with time and replay rules | **Go or no-go:** our own real domain is proven on testnet, under 200M instructions |
+| **2. Thu 24 Dec** | `registry` with time and replay rules | **Go or no-go**, no domain needed. (a) The release `registry` accepts a full `_stellar-pay` test chain on testnet, under 200M instructions. (b) A live chain from the real root key to an existing signed domain passes in a separate probe contract on testnet |
 | **3. Fri 25 Dec** | Attack tests, fuzzing, comparison with a standard DNSSEC library | Every rule in section 5 has a failing-input test |
 | **4. Sat 26 Dec** | `payee-policy` and `account` | Testnet hashes for one allowed payment and four refused ones |
-| **5. Sun 27 Dec** | `web`: one screen. Daily job that re-proves the demo domain | Full flow in a browser |
-| **6. Mon 28 Dec** | One-command demo, README, claims check, submit | A clean clone runs, and the entry is on DoraHacks |
+| **5. Sun 27 Dec** | `web`: one screen. Daily job that re-proves the demo domain, run against the test chain first | Full flow in a browser |
+| **6. Mon 28 Dec** | Real domain proven (section 10), one-command demo, README, claims check, submit | A clean clone runs, and the entry is on DoraHacks |
 | **7. Tue 29 Dec** | Buffer | Fixes only. Last change by 20:00 IST; entries close 30 Dec, 01:30 IST |
 
 **If day 2 fails:** switch to a simpler design, where the payee's domain signs the name check itself. Days 4 to 6 stay the same.
@@ -154,7 +154,39 @@ The last three go in the README as stated limits.
 
 **Stretch only:** automatic root key rollover, more RSA key sizes, caching the `.com` step.
 
-## 10. Making it easy to judge
+## 10. Building before we own a domain
+
+Everything except the last proof is built and tested without a domain. Adding the domain later changes configuration, not code.
+
+**Two deployments of the same Wasm**
+
+| | Demo registry | Real registry |
+|---|---|---|
+| Root anchor, set once in the constructor | Our own test root | IANA's KSK-2024 |
+| Domain | `acme.test` and a lookalike | The domain we buy |
+| Code | Release build | The same release build, same Wasm hash |
+
+- The anchor is set in the constructor and no function can change it, so a test root cannot be switched on in the real registry. `anchors()` returns it, so anyone can check which root a registry trusts.
+- The release build has no test feature, no alternative record name and no bypass. A test compares the Wasm hash of both deployments.
+- Each `payee-policy` is tied to one registry when it is deployed.
+- The web app labels the demo registry "test root" wherever it shows a proof.
+
+**What stands in for the domain**
+
+| Need | Substitute | What it proves |
+|---|---|---|
+| Full payment flow, wallet change, replay, `addr=none` | `testchain`: a tool that signs a complete six-step chain with test keys, using the same algorithms as `.com` (RSA-2048 root, P-256 below) and record sets of realistic size | Our rules, the policy and the real cost of `prove` |
+| Real DNS data | Recorded live chains for existing signed domains: the real root key down to the domain's keys and one of its own TXT records | Our parser and signature checks agree with real DNS servers |
+| Real chain on testnet | `probe`: a small separate contract that checks a recorded live chain against the IANA key. It stores nothing, and `registry` and `payee-policy` never call it | Real data fits the network limits |
+
+These do not prove that a `_stellar-pay` record on a real domain passes end to end. Only the real domain does, and the README must not claim it before then.
+
+**When the domain arrives**
+1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
+2. Run `make demo-live DOMAIN=...`. It fetches the chain and proves it on the real registry.
+3. Put the domain and the transaction hash in the README, and point the daily job at the domain.
+
+## 11. Making it easy to judge
 
 - `make demo` runs with no wallet and no domain: it replays a recorded chain at a fixed time in a local test, then shows the attacks failing. It also prints the testnet hashes.
 - `make demo-live DOMAIN=...` proves any supported domain that has the record.
