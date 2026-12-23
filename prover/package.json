@@ -1,0 +1,28 @@
+{
+  "name": "prover",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fetches a DNSSEC chain and puts it in signing order",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "prover": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/*.test.ts'",
+    "capture": "node dev/capture.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

@@ -68,7 +68,10 @@ Each rule gets at least one test that breaks it.
 5. Every length is checked before reading. No leftover bytes.
 6. All records in a set share one name, type and class.
 7. Names must already be lowercase. Reject compression pointers, wildcards (label count mismatch) and CNAMEs.
-8. Exactly one payment string per network. Unknown fields are an error. `addr=none` is valid and means "stop paying this domain"; it takes effect at once.
+8. Exactly one payment string per network. Unknown fields are an error. `addr=none` is valid and means "stop paying this domain"; it takes effect at once. The format is strict:
+   - `v=sp1` comes first, then one `net` and one `addr` in either order, separated by `;` with optional spaces. A trailing `;` is an error.
+   - `net` is `testnet` or `public`. `addr` is a `G...` address with a valid checksum, or `none`.
+   - Each TXT record holds one string. Every record at the name must be a valid payment string, whichever network it is for; any other text there is an error.
 
 **Signatures**
 9. RSA: rebuild the whole padded block and compare all 256 bytes. Never parse the padding. This is the class of flaw that hit ENS.
@@ -78,7 +81,7 @@ Each rule gets at least one test that breaks it.
 **Time**
 12. The ledger time must be inside every signature's validity window.
 13. A binding expires at the earliest expiry in the chain, and never more than 7 days after it was proven. Some domains sign for years: a real test record I used was valid for about 15.
-14. A newer TXT signature replaces an older one. An older one is refused, so a retired address cannot be replayed over a new one. If the signing times are equal but the address differs, refuse.
+14. A newer TXT signature replaces an older one. An older one is refused, so a retired address cannot be replayed over a new one. If the signing times are equal but the address differs, refuse. `addr=none` counts as a different address. This comparison must still work after the current binding expires (section 6).
 
 ## 6. Contract interfaces
 
@@ -88,6 +91,8 @@ Each rule gets at least one test that breaks it.
 - `resolve(domain) -> Option<Binding>`: returns nothing once expired
 
 `Binding = { address, since, signed_at, expires_at }`. `since` resets only when the address changes. It must survive expiry, so re-proving the same address does not restart the waiting period.
+
+`signed_at` and the last address, including `addr=none`, must survive expiry too. `prove` checks rule 14 against them even when `resolve` returns nothing. Otherwise a retired address whose old signature is still valid could be replayed as soon as the newer binding expires. They must also not be lost when contract storage is archived: a missing record may mean "never proven" only if it really was never proven.
 
 There is no admin and no upgrade function. In version 1 a new root key means deploying a new Registry. Automatic root key rollover (RFC 5011) is a stretch goal.
 
@@ -113,15 +118,16 @@ The clerk's signer gets only this rule. The admin signers hold the approval rule
 | Email with a new wallet address | Refused: address is not linked to an approved domain |
 | Lookalike domain with valid DNSSEC (`acme-pay.com`) | Refused: domain not approved |
 | Tampered record or forged RSA signature | Refused by the Registry |
-| Expired or replayed old proof | Refused by the Registry |
+| Expired proof, or an old one replayed after a newer one was proven | Refused by the Registry |
 | Skipping the app and calling the token directly | Refused by the policy |
 | Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
 | Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
+| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it |
 | Admin keys stolen | **Not stopped** |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
 
-The last three go in the README as stated limits.
+The last four go in the README as stated limits.
 
 ## 8. What I have already checked
 
