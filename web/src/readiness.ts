@@ -1,0 +1,88 @@
+/** Whether a real domain could be paid, and what is missing if not. */
+import { previewKeys, previewProof, type ProofError, type SignedStep } from "client";
+import {
+  ChainError,
+  dohLookup,
+  fetchPaymentStep,
+  fetchZoneSteps,
+  publishedAddress,
+} from "prover";
+import { RESOLVER, unixTime } from "./chains.ts";
+
+export type Readiness =
+  /** Its DNS is not signed, or there is no such domain. */
+  | { status: "unsigned" }
+  /** Signed, but in a way the contract does not accept. */
+  | { status: "unsupported"; by: "ending" | "domain" }
+  | { status: "broken"; problem: string }
+  /** Everything up to the payment record is fine. */
+  | { status: "no record" }
+  | { status: "bad record"; problem: string }
+  | { status: "ready"; address: string };
+
+const RECORD_PROBLEMS: Partial<Record<ProofError, string>> = {
+  InvalidPayment: "It does not follow the format.",
+  UnknownField: "It has a field that is not part of the format.",
+  UnknownNetwork: "Its network must be testnet or public.",
+  InvalidAddress: "Its address is not a valid Stellar address.",
+  DuplicatePayment: "There is more than one record for the same network.",
+  NoPayment: "It has no record for testnet.",
+};
+
+/**
+ * Fetches the domain's signatures and has contracts on testnet check them now.
+ * Sends no transaction, so it needs no wallet.
+ */
+export async function readinessOf(domain: string): Promise<Readiness> {
+  const lookup = dohLookup(RESOLVER);
+  const now = unixTime();
+  let zone;
+  try {
+    zone = await fetchZoneSteps(domain, lookup, now);
+  } catch (error) {
+    return explain(error, domain);
+  }
+  const [keysRefused, record] = await Promise.all([
+    previewKeys(zone.sets),
+    fetchPaymentStep(domain, zone.keyTags, lookup, now).catch((error: unknown) => {
+      if (error instanceof ChainError) return error;
+      throw error;
+    }),
+  ]);
+  if (keysRefused === "UnsupportedRsaKey" || keysRefused === "UnsupportedAlgorithm") {
+    return { status: "unsupported", by: weakSigner(zone.sets) };
+  }
+  if (keysRefused !== undefined) return { status: "broken", problem: keysRefused };
+  if (record instanceof ChainError) {
+    return record.missing
+      ? { status: "no record" }
+      : { status: "bad record", problem: record.message };
+  }
+
+  const steps = [...zone.sets, record];
+  const refused = await previewProof("real", steps);
+  // Someone else submitted a newer record a moment ago, so this one is fine.
+  if (refused !== undefined && refused !== "OlderThanCurrent") {
+    return { status: "bad record", problem: RECORD_PROBLEMS[refused] ?? refused };
+  }
+  return { status: "ready", address: publishedAddress(steps) ?? "none" };
+}
+
+function explain(error: unknown, domain: string): Readiness {
+  if (!(error instanceof ChainError)) throw error;
+  if (error.missing && error.owner === domain) return { status: "unsigned" };
+  if (error.missing) return { status: "unsupported", by: "ending" };
+  return { status: "broken", problem: error.message };
+}
+
+/** An RSA signature is as long as its key. The contract takes only 2048 bits. */
+function weakSigner(steps: SignedStep[]): "ending" | "domain" {
+  const DOMAIN_KEYS = 4;
+  const P256_BYTES = 64;
+  const RSA_2048_BYTES = 256;
+  const weak = steps.findIndex(({ signature }) => {
+    const bytes = signature.length / 2;
+    return bytes !== P256_BYTES && bytes !== RSA_2048_BYTES;
+  });
+  return weak === DOMAIN_KEYS ? "domain" : "ending";
+}

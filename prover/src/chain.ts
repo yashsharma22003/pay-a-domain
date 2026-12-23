@@ -29,13 +29,18 @@ export interface ZoneSteps {
   keyTags: number[];
 }
 
-/** The domain's DNS has no usable proof. `type` is the record set at fault. */
+/** The domain's DNS has no usable proof. Says which record set is at fault. */
 export class ChainError extends Error {
+  readonly owner: string;
   readonly type: SetType;
+  /** The set does not exist, rather than being unusable. */
+  readonly missing: boolean;
 
-  constructor(name: string, type: SetType, problem: string) {
-    super(`${name || "."} ${type}: ${problem}`);
+  constructor(owner: string, type: SetType, problem: string, missing = false) {
+    super(`${owner || "."} ${type}: ${problem}`);
+    this.owner = owner;
     this.type = type;
+    this.missing = missing;
   }
 }
 
@@ -47,10 +52,20 @@ export class ChainError extends Error {
  */
 export async function fetchChain(domain: string, lookup: Lookup, now: number): Promise<Chain> {
   const zone = parseZone(domain);
-  const txtName = `_stellar-pay.${zone}`;
-  const steps = await fetchZoneSteps(zone, lookup, now);
-  const last = pickSet(await lookup(txtName, TYPE.TXT), txtName, "TXT", zone, steps.keyTags, now);
-  return { zone, txtName, sets: [...steps.sets, last] };
+  const { sets, keyTags } = await fetchZoneSteps(zone, lookup, now);
+  const last = await fetchPaymentStep(zone, keyTags, lookup, now);
+  return { zone, txtName: last.name, sets: [...sets, last] };
+}
+
+/** The last step: the payment record, signed by one of the zone's keys. */
+export async function fetchPaymentStep(
+  zone: string,
+  keyTags: number[],
+  lookup: Lookup,
+  now: number,
+): Promise<SignedSet> {
+  const name = `_stellar-pay.${zone}`;
+  return pickSet(await lookup(name, TYPE.TXT), name, "TXT", zone, keyTags, now);
 }
 
 /** Version 1 proves only zones directly below a top-level domain. */
@@ -116,7 +131,7 @@ export function pickSet(
   const data = dataOf(answers, name, TYPE[type]);
   if (data.length === 0) {
     const hint = type === "DS" ? " (no such domain, or it does not use DNSSEC)" : "";
-    throw fail(`no such record${hint}`);
+    throw new ChainError(name, type, `no such record${hint}`, true);
   }
   const signatures = dataOf(answers, name, TYPE.RRSIG)
     .map(decodeRrsig)

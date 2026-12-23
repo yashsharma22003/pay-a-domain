@@ -45,10 +45,34 @@ const REASONS = {
 } as const;
 export type Reason = (typeof REASONS)[keyof typeof REASONS];
 
+/** Why a contract can refuse the records of an honest domain. From crates/dnssec. */
+const PROOF_ERRORS = {
+  20: "UnsupportedRsaKey",
+  33: "UnsupportedAlgorithm",
+  50: "TimeOutOfRange",
+  51: "NotYetValid",
+  52: "Expired",
+  53: "OlderThanCurrent",
+  54: "ConflictsWithCurrent",
+  60: "InvalidPayment",
+  61: "UnknownField",
+  62: "UnknownNetwork",
+  63: "InvalidAddress",
+  64: "DuplicatePayment",
+  65: "NoPayment",
+} as const;
+export type ProofError = (typeof PROOF_ERRORS)[keyof typeof PROOF_ERRORS];
+
 /** One step of a proof, as the prover and the test signer write it. */
 export interface SignedStep {
   data: string;
   signature: string;
+}
+
+/** What the registry holds for a domain. */
+export interface Binding {
+  address: string;
+  expiresAt: Date;
 }
 
 export interface Payee {
@@ -119,16 +143,66 @@ export async function transfer(from: Signer, token: string, to: string, amount: 
 }
 
 /** Has the registry check a chain and store the address. Anyone may do this. */
-export function prove(root: Root, sender: Signer, steps: SignedStep[]): Promise<Receipt> {
-  const chain = steps.map(({ data, signature }) =>
-    struct({ data: bytes(fromHex(data)), signature: bytes(fromHex(signature)) }),
-  );
-  return invoke(sender, {
-    contract: deployment.registries[root],
-    method: "prove",
-    args: [list(...chain)],
-  });
+export const prove = (root: Root, sender: Signer, steps: SignedStep[]): Promise<Receipt> =>
+  invoke(sender, chainCall(deployment.registries[root], "prove", steps));
+
+/** What the registry would say to a chain. Sends nothing and costs nothing. */
+export const previewProof = (root: Root, steps: SignedStep[]): Promise<ProofError | undefined> =>
+  previewChain(chainCall(deployment.registries[root], "prove", steps));
+
+/**
+ * Has a contract on testnet check the first five steps of a real domain's
+ * chain, up to its own keys. Needs no payment record, and sends nothing.
+ */
+export const previewKeys = (steps: SignedStep[]): Promise<ProofError | undefined> =>
+  previewChain(chainCall(deployment.probe, "check", steps));
+
+/** The address the registry holds for a domain, if it may be used now. */
+export async function resolve(root: Root, domain: string): Promise<Binding | undefined> {
+  const call = { contract: deployment.registries[root], method: "resolve", args: [text(domain)] };
+  const binding = scValToNative((await read(call))!);
+  return binding ? { address: binding.address, expiresAt: date(binding.expires_at) } : undefined;
 }
+
+/** Tells an account which domain a proven address belongs to. Anyone may. */
+export const link = (root: Root, sender: Signer, account: string, domain: string) =>
+  invoke(sender, policyCall(root, "link", account, domain));
+
+const chainCall = (contract: string, method: string, steps: SignedStep[]): Call => ({
+  contract,
+  method,
+  args: [
+    list(
+      ...steps.map(({ data, signature }) =>
+        struct({ data: bytes(fromHex(data)), signature: bytes(fromHex(signature)) }),
+      ),
+    ),
+  ],
+});
+
+async function previewChain(call: Call): Promise<ProofError | undefined> {
+  try {
+    await read(call);
+    return undefined;
+  } catch (error) {
+    const reason = proofError(error, call.contract);
+    if (reason === undefined) throw error;
+    return reason;
+  }
+}
+
+function proofError(error: unknown, contract: string): ProofError | undefined {
+  if (!(error instanceof Refused)) return undefined;
+  return PROOF_ERRORS[errorCode(error.events, contract) as keyof typeof PROOF_ERRORS];
+}
+
+const policyCall = (root: Root, method: string, account: string, domain: string): Call => ({
+  contract: deployment.payeePolicies[root],
+  method,
+  args: [address(account), text(domain)],
+});
+
+const date = (seconds: bigint) => new Date(Number(seconds) * 1000);
 
 export class Company {
   readonly root: Root;
@@ -159,9 +233,8 @@ export class Company {
     });
   }
 
-  /** Tells the account which domain a proven address belongs to. Anyone may. */
   link(sender: Signer, domain: string): Promise<Receipt> {
-    return invoke(sender, this.#policyCall("link", domain));
+    return link(this.root, sender, this.account, domain);
   }
 
   /** Whom a domain stands for now, or why it cannot be paid. */
@@ -175,7 +248,6 @@ export class Company {
       if (reason === undefined) throw error;
       return reason;
     }
-    const date = (seconds: bigint) => new Date(Number(seconds) * 1000);
     return {
       address: payee.address,
       expiresAt: date(payee.expires_at),
@@ -223,8 +295,7 @@ export class Company {
   }
 
   #policyCall(method: string, domain: string): Call {
-    const args = [address(this.account), text(domain)];
-    return { contract: this.#policy, method, args };
+    return policyCall(this.root, method, this.account, domain);
   }
 }
 

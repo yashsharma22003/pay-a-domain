@@ -1,5 +1,6 @@
 import { UNIT } from "client";
 import { useState } from "react";
+import { CheckPage } from "./components/CheckPage.tsx";
 import { DnsRecord } from "./components/DnsRecord.tsx";
 import { Email } from "./components/Email.tsx";
 import { Opening } from "./components/Opening.tsx";
@@ -7,8 +8,14 @@ import { Payments } from "./components/Payments.tsx";
 import { PaymentSlip } from "./components/PaymentSlip.tsx";
 import { contractUrl } from "./text.ts";
 import { useCompany } from "./useCompany.ts";
+import { useCheckedDomain } from "./useRoute.ts";
 
 export function App() {
+  const checked = useCheckedDomain();
+  return checked === undefined ? <PayPage /> : <CheckPage domain={checked} />;
+}
+
+function PayPage() {
   const company = useCompany();
   const { session, balance, busy } = company;
   const [payee, setPayee] = useState(session?.root === "demo" ? session.supplier : "");

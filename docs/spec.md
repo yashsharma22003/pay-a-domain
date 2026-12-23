@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 6, 23 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
+Draft 7, 23 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
 
 ## 1. What we are building
 
@@ -35,8 +35,9 @@ Steps 4 and 5 are separate transactions. The app hides this.
 | `account` | OpenZeppelin smart account that sets up its own rules and guards them | same |
 | `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order | Node 22 |
 | `client` | TypeScript library: opens an account, submits proofs, pays. Shared by the next two | JS SDK 17 |
-| `demo` | Scripts: allowed and refused payments on testnet, and the daily proof renewal | Node 22 |
-| `web` | One screen: pay a domain, then the fake wallet-change attack | React, Varial's SDK. Test domains are signed in the browser by `testchain`, compiled to Wasm |
+| `demo` | Scripts: allowed and refused payments on testnet, and the watcher (section 12) | Node 22 |
+| `web` | Two pages: pay a domain, then the fake wallet-change attack; and check whether any real domain could be paid (section 12) | React, Varial's SDK. Test domains are signed in the browser by `testchain`, compiled to Wasm |
+| `examples/grant-payout` | Example contract that pays domains, with a guide in `docs/integrate.md` | Soroban SDK 30 |
 
 `registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. Contracts built with SDK 28 run on Protocol 30, as the testnet deployment shows.
 
@@ -146,7 +147,7 @@ The constructor creates exactly three rules. Whoever signs must name the rule th
 | Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
 | Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
-| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it |
+| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it. The watcher does so within minutes, for as long as someone runs it |
 | Admin keys stolen | **Delayed, not stopped.** A thief must first approve a domain of their own, which starts the waiting period. They can also raise the spending limit and lock the real admins out |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
 
@@ -220,15 +221,33 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
 2. Use the `payee-policy` tied to the real registry. It is already deployed; the demo policy keeps using the demo registry.
 3. Run `make demo-live DOMAIN=...`. It fetches the chain, proves it on the real registry and pays the domain.
-4. Put the domain and the transaction hash in the README, and point the daily job at the domain.
+4. Put the domain and the transaction hash in the README, and point the scheduled job at the domain.
 
 ## 11. Making it easy to judge
 
 - `make demo` runs with no wallet and no domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
 - `make demo-live DOMAIN=...` proves and pays any supported domain that has the record.
-- Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job re-proves the demo domain daily through the judging period. Anyone may submit proofs, so it needs only a throwaway testnet key.
+- Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks every six hours through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
 - README says the code is unaudited and testnet only.
+
+## 12. Added after the first six milestones
+
+None of these changes a deployed contract.
+
+**Watcher.** The registry cannot see DNS, so after a supplier changes its record someone has to submit the new one. `make watch DOMAINS="..." [ACCOUNT=C...]` does that.
+- Every two minutes it reads each domain's signed chain and what the registry holds. It submits a proof if the address differs, if the domain published `addr=none`, if there is no valid proof, or if the proof ends within 12 hours and the new one lasts at least an hour longer.
+- With `ACCOUNT`, it also calls `link` for each new address.
+- It has no special rights and nobody has to trust it. If it stops, we are back to someone submitting proofs by hand.
+- A domain that cannot be read does not hold up the others.
+- The delay is one round plus the time that DNS resolvers keep the old record, often five minutes.
+- **It cannot act on a deleted record.** A missing record is not something the registry accepts a proof of, so the old address stays payable while its old signature is valid. A supplier that wants to stop has to publish `addr=none`.
+
+**Check page.** `#/check/<domain>` in the app says whether any real domain could be paid.
+- The browser fetches the domain's signatures, and the `probe` contract on testnet checks the first five steps in a simulated call. If there is a payment record, the real registry checks all six the same way. No transaction is sent, so no wallet is needed.
+- The answers are: ready, record missing, record wrong, DNS not signed, key not supported, signatures broken. Each says what to do next, with the exact record to add.
+
+**Example contract.** `examples/grant-payout` stores grants by domain and calls `resolve` when it pays. It copies the registry's interface instead of depending on this repository, because that is what an outside project would do.
 
 ## Sources
 

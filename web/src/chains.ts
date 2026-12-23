@@ -1,9 +1,9 @@
 /** Where a domain's signed DNS records come from. */
 import type { Root, SignedStep } from "client";
-import { ChainError, dohLookup, fetchChain } from "prover";
+import { ChainError, dohLookup, fetchChain, publishedAddress } from "prover";
 import testchainUrl from "../../target/wasm32-unknown-unknown/release/testchain.wasm?url";
 
-const RESOLVER = "https://dns.google/dns-query";
+export const RESOLVER = "https://dns.google/dns-query";
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
 /** What a domain's DNS says at the moment. */
@@ -31,7 +31,8 @@ export async function lookUp(root: Root, domain: string, test: TestDomains): Pro
 async function lookUpReal(domain: string): Promise<Lookup> {
   try {
     const { sets } = await fetchChain(domain, dohLookup(RESOLVER), unixTime());
-    const address = publishedAddress(sets.at(-1)!.data);
+    const address = publishedAddress(sets);
+    if (address === undefined) return { status: "no record" };
     return address === "none"
       ? { status: "stopped", steps: sets }
       : { status: "published", address, steps: sets };
@@ -39,15 +40,6 @@ async function lookUpReal(domain: string): Promise<Lookup> {
     if (!(error instanceof ChainError)) throw error;
     return { status: error.type === "TXT" ? "no record" : "unsigned" };
   }
-}
-
-/**
- * The address in a payment record, only to show it before the proof is sent.
- * The registry reads the record itself.
- */
-function publishedAddress(data: string): string {
-  const text = String.fromCharCode(...(data.match(/../g) ?? []).map((b) => parseInt(b, 16)));
-  return /addr=(G[A-Z2-7]{55}|C[A-Z2-7]{55}|none)/.exec(text)?.[1] ?? "none";
 }
 
 interface TestSigner {
@@ -71,4 +63,4 @@ async function signTestChain(domain: string, address: string): Promise<SignedSte
   return JSON.parse(new TextDecoder().decode(output)).sets;
 }
 
-const unixTime = () => Math.floor(Date.now() / 1000);
+export const unixTime = () => Math.floor(Date.now() / 1000);

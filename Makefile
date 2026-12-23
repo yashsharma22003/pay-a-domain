@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test demo demo-live fuzz budget compare lint check
+.PHONY: build web web-build test demo demo-live watch fuzz budget compare lint check
 
 build:
 	stellar contract build
@@ -35,6 +35,11 @@ demo: node_modules
 # make demo-live DOMAIN=example.com
 demo-live: node_modules
 	npm run live -w demo --silent -- $(DOMAIN)
+
+# Submits every change in the domains' DNS to the registry, until stopped:
+# make watch DOMAINS="acme.com other.net" ACCOUNT=C...
+watch: node_modules
+	npm run watch -w demo --silent -- $(if $(ACCOUNT),--account $(ACCOUNT)) $(DOMAINS)
 
 # The random-input tests again, longer and from a new seed. To repeat a run,
 # pass the seed it printed: make fuzz SEED=123

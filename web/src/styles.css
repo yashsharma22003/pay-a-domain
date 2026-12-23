@@ -346,9 +346,69 @@ button.primary:focus-visible {
   border-radius: 0 0.6rem 0.6rem 0;
 }
 
-.proof[data-checked] li {
+.proof li[data-checked] {
   color: var(--yellow);
   background: var(--ink);
+}
+
+/* The check page */
+
+.page.check {
+  grid-template: "pay outside" auto / minmax(0, 8fr) minmax(0, 5fr);
+}
+
+.question {
+  max-width: none;
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+a.wordmark {
+  text-decoration: none;
+}
+
+.check .primary {
+  padding: 0.75em 1.3em;
+  font-size: 1.25rem;
+}
+
+.verdict {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-height: 9rem;
+}
+
+.verdict h2 {
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 650;
+}
+
+.field input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  font-family: "Martian Mono Variable", monospace;
+  font-size: 0.8125rem;
+  font-stretch: 87%;
+  color: inherit;
+  background: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+}
+
+.field span {
+  font-size: 0.875rem;
+  font-weight: 450;
 }
 
 /* Outside the company */
@@ -464,6 +524,10 @@ button.primary:focus-visible {
 @media (max-width: 60rem) {
   .page {
     grid-template: "pay" auto "outside" auto "payments" auto / minmax(0, 1fr);
+  }
+
+  .page.check {
+    grid-template: "pay" auto "outside" 1fr / minmax(0, 1fr);
   }
 
   .proof ol {

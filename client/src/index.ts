@@ -1,16 +1,22 @@
 export {
+  type Binding,
   Company,
   deployment,
   issue,
+  link,
   mint,
   openAccount,
   type Payee,
   type Payment,
+  previewKeys,
+  previewProof,
+  type ProofError,
   prove,
   type Reason,
+  resolve,
   type Root,
   type SignedStep,
   transfer,
   UNIT,
 } from "./company.ts";
-export { fund, fundAll, keySigner, NETWORK, sendClassic, type Signer } from "./network.ts";
+export { fund, fundAll, keySigner, NETWORK, type Receipt, sendClassic, type Signer } from "./network.ts";

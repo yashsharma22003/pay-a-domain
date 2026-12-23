@@ -18,6 +18,7 @@ import {
 } from "client";
 import { report, wait } from "./progress.ts";
 import { signTestChain } from "./testchain.ts";
+import { Watcher } from "./watcher.ts";
 
 const AMOUNT = 100n * UNIT;
 
@@ -58,9 +59,8 @@ await pay(thief, "\"We have a new wallet\", says an email");
 await prove(lookalike, thief, `The thief proves an address for ${lookalike}`);
 await pay(thief, "It is a real proof, for a domain nobody approved");
 
-await prove(domain, supplierNew, "The supplier really changes wallets");
+await watch(supplierNew, "The supplier really changes wallets. A watcher sees it");
 await pay(supplier, "The old address stops at once");
-await link("Anyone may tell the account about the new one");
 await pay(supplierNew, "The new address has to wait");
 await wait();
 await pay(supplierNew, "The clerk pays the new address");
@@ -73,6 +73,20 @@ async function prove(name: string, owner: Keypair | "none", step: string) {
   const published = owner === "none" ? owner : owner.publicKey();
   const { hash } = await submitProof("demo", anyone, signTestChain(name, published));
   report(step, "Proven", hash);
+}
+
+/**
+ * The watcher reads what the domain publishes, submits it if it is new, and
+ * tells the account. `make watch` does the same for real domains.
+ */
+async function watch(owner: Keypair, step: string) {
+  const source = async (name: string) => signTestChain(name, owner.publicKey());
+  const watcher = new Watcher({ root: "demo", sender: anyone, account, source });
+  for await (const outcome of watcher.round([domain])) {
+    if (!("hash" in outcome)) throw new Error(`${outcome.did}: ${outcome.why}`);
+    if (outcome.did === "proved") report(step, "Proven", outcome.hash);
+    else report("It tells the account about the new address", "Linked", outcome.hash);
+  }
 }
 
 async function link(step: string) {

@@ -1,10 +1,13 @@
-# Proves the demo domain again every day, because a proof lasts seven days at
-# most. Set the repository variable DOMAIN to choose the domain. Until then,
-# this renews a test domain, to show that the job works.
+# Keeps the demo domain's proof valid. Some DNS providers sign only a day
+# ahead, so this looks every six hours and submits a new proof when it is
+# needed. Set the repository variable DOMAIN to choose the domain. Until then,
+# it watches a test domain, to show that the job works.
+#
+# To pass on a change within minutes, keep `make watch` running instead.
 name: Renew proof
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,7 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run renew -w demo -- "$DOMAIN"
+      - run: npm run watch -w demo -- --once "$DOMAIN"
         if: env.DOMAIN != ''
-      - run: npm run renew -w demo -- acme.test "$TEST_ADDRESS"
+      - run: npm run watch -w demo -- --once "acme.test=$TEST_ADDRESS"
         if: env.DOMAIN == ''

@@ -7,8 +7,9 @@
   "scripts": {
     "start": "node src/main.ts",
     "live": "node src/live.ts",
-    "renew": "node src/renew.ts",
-    "typecheck": "tsc"
+    "watch": "node src/watch.ts",
+    "typecheck": "tsc",
+    "test": "node --test 'test/*.test.ts'"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",

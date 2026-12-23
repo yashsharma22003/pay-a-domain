@@ -4,6 +4,7 @@ import type { Session } from "../session.ts";
 import { isAddress, isDomain, lookalikeOf, short } from "../text.ts";
 import type { Company, Supplier } from "../useCompany.ts";
 import { useNow } from "../useNow.ts";
+import { checkUrl } from "../useRoute.ts";
 import { Proof } from "./Proof.tsx";
 import { Stamp } from "./Stamp.tsx";
 
@@ -127,11 +128,19 @@ function Status({
 
   if (lookup.status === "unsigned") {
     return (
-      <p>{domain} does not sign its DNS records with DNSSEC, so nobody can prove its address.</p>
+      <p>
+        {domain} does not sign its DNS records with DNSSEC, or not in a way Stellar can check, so
+        nobody can prove its address. <a href={checkUrl(domain)}>See what it needs</a>
+      </p>
     );
   }
   if (lookup.status === "no record") {
-    return <p>{domain} has not published a Stellar address in its DNS.</p>;
+    return (
+      <p>
+        {domain} has not published a Stellar address in its DNS.{" "}
+        {!isTestDomain(domain) && <a href={checkUrl(domain)}>See what it needs</a>}
+      </p>
+    );
   }
   if (session.root === "demo" && !isTestDomain(domain)) {
     return (

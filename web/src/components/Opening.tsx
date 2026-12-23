@@ -1,5 +1,6 @@
 import type { Root } from "client";
 import type { Clerk } from "../session.ts";
+import { checkUrl } from "../useRoute.ts";
 
 interface Props {
   busy: string | undefined;
@@ -25,6 +26,10 @@ export function Opening({ busy, error, onOpen }: Props) {
           Use my Varial wallet to pay
         </button>
       </div>
+      <p>
+        Or <a href={checkUrl()}>see whether a real company could be paid this way</a>. That needs no
+        wallet.
+      </p>
       <p className="note">
         Takes about half a minute. Everything is on Stellar’s test network, with test money.{" "}
         <button className="link" disabled={working} onClick={() => onOpen("real", "test key")}>
