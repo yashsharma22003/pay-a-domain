@@ -156,7 +156,10 @@ export function useCompany() {
 
 function explain(cause: unknown): string {
   if (!(cause instanceof Error)) return String(cause);
-  if (cause.name === "TypeError" || cause.name === "TimeoutError") {
+  // The Stellar SDK reports a request that got no answer as an AxiosError
+  // without a response.
+  const unanswered = cause.name === "AxiosError" && !("response" in cause && cause.response);
+  if (unanswered || cause.name === "TypeError" || cause.name === "TimeoutError") {
     return "Could not reach the network. Check your connection and try again.";
   }
   // The first line says what happened. The rest is a log for developers.
