@@ -1,0 +1,19 @@
+[package]
+name = "registry"
+description = "Proves which Stellar address a domain published. Unaudited."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+dnssec.workspace = true
+dnssec-host.workspace = true
+soroban-sdk = { workspace = true, features = ["hazmat-address"] }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+testchain.workspace = true
