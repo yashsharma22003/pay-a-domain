@@ -128,7 +128,7 @@ test("missing records, CNAMEs and SHA-1 digests are explained", async () => {
 
   map = answers();
   map.delete(`acme.com ${TYPE.DS}`);
-  await assert.rejects(run(map), /acme\.com DS: .*not signed with DNSSEC/);
+  await assert.rejects(run(map), /acme\.com DS: .*does not use DNSSEC/);
 
   map = answers();
   map.set(TXT_KEY, [{ name: TXT_NAME, type: TYPE.CNAME, class: 1, data: encodeName("x") }]);

@@ -1,0 +1,191 @@
+import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
+import { isTestDomain } from "../chains.ts";
+import type { Session } from "../session.ts";
+import { isAddress, isDomain, lookalikeOf, short } from "../text.ts";
+import type { Company, Supplier } from "../useCompany.ts";
+import { useNow } from "../useNow.ts";
+import { Proof } from "./Proof.tsx";
+import { Stamp } from "./Stamp.tsx";
+
+interface Props {
+  company: Company;
+  session: Session;
+  payee: string;
+  onPayee(payee: string): void;
+}
+
+/** A ledger closes about every five seconds, so its clock is a little behind. */
+const LEDGER_LAG_MS = 6_000;
+
+export function PaymentSlip({ company, session, payee, onPayee }: Props) {
+  const { supplier, busy, error, entries, proofs } = company;
+  const [amount, setAmount] = useState("100");
+  /** The payment whose result is on the slip. */
+  const [shown, setShown] = useState<string>();
+  const working = busy !== undefined;
+  const current = supplier?.domain === payee ? supplier : undefined;
+  const address = isAddress(payee) ? payee : addressOf(current);
+  const value = Number(amount);
+
+  useEffect(() => {
+    setShown(undefined);
+    if (!isDomain(payee)) return company.clear();
+    const typing = setTimeout(() => void company.select(payee), 400);
+    return () => clearTimeout(typing);
+  }, [payee]);
+  // A change at the supplier makes the last answer old news.
+  useEffect(() => setShown(undefined), [supplier]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (address === undefined) return;
+    setShown(undefined);
+    setShown(await company.pay(payee, address, value));
+  }
+
+  const entry = entries.find(({ id }) => id === shown);
+  return (
+    <form className="slip" onSubmit={submit}>
+      <label className="payee">
+        <span>Pay</span>
+        <input
+          value={payee}
+          onChange={(event) => onPayee(event.target.value.trim())}
+          placeholder="supplier.com"
+          spellCheck={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          data-address={isAddress(payee) || undefined}
+          // Long names get smaller letters, so that every one of them shows.
+          style={{ "--letters": Math.max(payee.length, 12) } as CSSProperties}
+        />
+      </label>
+      <label className="amount">
+        <span className="hidden">Amount</span>
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0.01"
+          step="0.01"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+        {session.currency}
+      </label>
+
+      <div className="decision">
+        {entry && <Stamp entry={entry} />}
+        {isAddress(payee) ? (
+          <p>
+            This is a bare address, not a domain. You can try to pay it. The account checks every
+            payment, whatever this page allows.
+          </p>
+        ) : current ? (
+          <Status supplier={current} session={session} company={company} />
+        ) : (
+          <p>{working ? `${busy}…` : "Enter the domain of the supplier you want to pay."}</p>
+        )}
+        {address !== undefined && (
+          <button className="primary" disabled={working || !(value > 0)}>
+            {working ? `${busy}…` : `Pay ${value.toLocaleString()} ${session.currency}`}
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {error && isDomain(payee) && !current && (
+          <button type="button" disabled={working} onClick={() => company.select(payee)}>
+            Try again
+          </button>
+        )}
+      </div>
+      {current && "steps" in current.lookup && (
+        <Proof domain={current.domain} transaction={proofs[current.domain]} />
+      )}
+    </form>
+  );
+}
+
+const addressOf = (supplier: Supplier | undefined) =>
+  typeof supplier?.onStellar === "object" ? supplier.onStellar.address : undefined;
+
+/** Says where the domain stands, and offers the next step if there is one. */
+function Status({
+  supplier: { domain, lookup, onStellar },
+  session,
+  company,
+}: {
+  supplier: Supplier;
+  session: Session;
+  company: Company;
+}) {
+  const now = useNow();
+  const working = company.busy !== undefined;
+  const step = (label: string, action: () => void, className = "primary") => (
+    <button type="button" className={className} disabled={working} onClick={action}>
+      {working ? `${company.busy}…` : label}
+    </button>
+  );
+
+  if (lookup.status === "unsigned") {
+    return (
+      <p>{domain} does not sign its DNS records with DNSSEC, so nobody can prove its address.</p>
+    );
+  }
+  if (lookup.status === "no record") {
+    return <p>{domain} has not published a Stellar address in its DNS.</p>;
+  }
+  if (session.root === "demo" && !isTestDomain(domain)) {
+    return (
+      <p>
+        {domain} has published an address. This test company accepts only test domains. To pay a
+        real one, start over with a real domain.
+      </p>
+    );
+  }
+  if (onStellar === "DomainNotApproved") {
+    const known = lookalikeOf(domain, session.root === "demo" ? [session.supplier] : []);
+    return (
+      <>
+        <p>
+          {known ? (
+            <strong>
+              This is not {known}. It is a different domain with a very similar name.
+            </strong>
+          ) : (
+            "The company has not approved this domain yet. An admin does that once per supplier."
+          )}
+        </p>
+        {known
+          ? step("Approve it anyway", () => company.approve(domain), "")
+          : step(`Approve ${domain}`, () => company.approve(domain))}
+      </>
+    );
+  }
+  const published = lookup.status === "published" ? lookup.address : undefined;
+  const proven = typeof onStellar === "object" ? onStellar.address : undefined;
+  if (published !== proven) {
+    return (
+      <>
+        <p>
+          {published === undefined
+            ? `${domain} asks not to be paid for now.`
+            : `${domain} publishes ${short(published)}. Stellar has not checked that yet.`}
+        </p>
+        {step("Check it on Stellar", () => company.update(domain))}
+      </>
+    );
+  }
+  if (typeof onStellar !== "object") {
+    return <p>{domain} has stopped all payments. It has to publish a new address first.</p>;
+  }
+  const waiting = onStellar.payableFrom.getTime() + LEDGER_LAG_MS - now;
+  return (
+    <p>
+      The domain’s own signatures prove this address:{" "}
+      <span className="address">{short(onStellar.address)}</span>
+      <br />
+      {waiting > 0
+        ? `It is new, so the account waits another ${Math.ceil(waiting / 1000)} seconds before paying it.`
+        : "The account will pay it."}
+    </p>
+  );
+}

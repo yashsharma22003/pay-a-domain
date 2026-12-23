@@ -29,6 +29,16 @@ export interface ZoneSteps {
   keyTags: number[];
 }
 
+/** The domain's DNS has no usable proof. `type` is the record set at fault. */
+export class ChainError extends Error {
+  readonly type: SetType;
+
+  constructor(name: string, type: SetType, problem: string) {
+    super(`${name || "."} ${type}: ${problem}`);
+    this.type = type;
+  }
+}
+
 /**
  * Fetches the six signed sets that prove a domain's payment record.
  *
@@ -38,11 +48,8 @@ export interface ZoneSteps {
 export async function fetchChain(domain: string, lookup: Lookup, now: number): Promise<Chain> {
   const zone = parseZone(domain);
   const txtName = `_stellar-pay.${zone}`;
-  const [steps, txt] = await Promise.all([
-    fetchZoneSteps(zone, lookup, now),
-    lookup(txtName, TYPE.TXT),
-  ]);
-  const last = pickSet(txt, txtName, "TXT", zone, steps.keyTags, now);
+  const steps = await fetchZoneSteps(zone, lookup, now);
+  const last = pickSet(await lookup(txtName, TYPE.TXT), txtName, "TXT", zone, steps.keyTags, now);
   return { zone, txtName, sets: [...steps.sets, last] };
 }
 
@@ -102,19 +109,19 @@ export function pickSet(
   keyTags: number[],
   now: number,
 ): SignedSet {
-  const label = `${name || "."} ${type}`;
+  const fail = (problem: string) => new ChainError(name, type, problem);
   if (dataOf(answers, name, TYPE.CNAME).length > 0) {
-    throw new Error(`${label}: the name is a CNAME, which is not supported`);
+    throw fail("the name is a CNAME, which is not supported");
   }
   const data = dataOf(answers, name, TYPE[type]);
   if (data.length === 0) {
-    const hint = type === "DS" ? " (the zone is not signed with DNSSEC)" : "";
-    throw new Error(`${label}: no such record${hint}`);
+    const hint = type === "DS" ? " (no such domain, or it does not use DNSSEC)" : "";
+    throw fail(`no such record${hint}`);
   }
   const signatures = dataOf(answers, name, TYPE.RRSIG)
     .map(decodeRrsig)
     .filter((sig) => sig.typeCovered === TYPE[type]);
-  if (signatures.length === 0) throw new Error(`${label}: not signed`);
+  if (signatures.length === 0) throw fail("not signed");
 
   const requirements: [string, (sig: (typeof signatures)[number]) => boolean][] = [
     [`signed by "${signer || "."}"`, (sig) => sig.signer === signer],
@@ -126,7 +133,7 @@ export function pickSet(
   let usable = signatures;
   for (const [description, accepts] of requirements) {
     usable = usable.filter(accepts);
-    if (usable.length === 0) throw new Error(`${label}: no signature ${description}`);
+    if (usable.length === 0) throw fail(`no signature ${description}`);
   }
   const best = usable.reduce((a, b) => (b.expiration > a.expiration ? b : a));
   return {

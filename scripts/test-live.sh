@@ -5,5 +5,5 @@ set -eu
 cd "$(dirname "$0")/.."
 chain=$(mktemp)
 trap 'rm -f "$chain"' EXIT
-npm run --silent --prefix prover capture -- "${1:-cloudflare.com}" "${2:-_dmarc}" "$chain"
+npm run --silent -w prover capture -- "${1:-cloudflare.com}" "${2:-_dmarc}" "$chain"
 LIVE_CHAIN="$chain" cargo test --quiet -p dnssec -- --ignored --nocapture fresh_chain_verifies_now

@@ -2,7 +2,7 @@
 
 Pay a domain, not an address. A Stellar contract finds the address a domain published in its own DNS, checks the domain's DNSSEC signatures on-chain, and a company's smart account refuses to pay anything else.
 
-**Status: milestone 4 of 7.** On Stellar testnet, a company's account pays the address a test domain has proven and refuses everything else. The app is not built yet, and no real domain has published a payment record. Built for Stellar Hacks: Full Orbit (December 2026). Unaudited.
+**Status: milestone 5 of 7.** On Stellar testnet, a company's account pays the address a test domain has proven and refuses everything else, from the command line or from the web app. No real domain has published a payment record yet. Built for Stellar Hacks: Full Orbit (December 2026). Unaudited.
 
 The design is in [docs/spec.md](docs/spec.md).
 
@@ -17,7 +17,9 @@ The design is in [docs/spec.md](docs/spec.md).
 - `contracts/common`: connects the library to Stellar's built-in SHA-256 and P-256.
 - `crates/testchain`: signs complete chains with test keys.
 - `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and writes it as JSON in signing order. It does not check signatures; the library does.
-- `demo`: runs a company's payments on testnet, allowed and refused.
+- `web`: the app. Pay a test domain, then try the wallet-change scam. Keys are created in the browser and hold only test money.
+- `client`: TypeScript code that the app and the demo share: opening an account, submitting proofs, paying.
+- `demo`: runs a company's payments on testnet, allowed and refused. Also renews a domain's proof, which `.github/workflows/renew.yml` does every day.
 - `integration-tests`: the same contracts together, as built for release.
 
 ## On testnet
@@ -69,9 +71,10 @@ The refused payments are real transactions too. The clerk signed each one, and t
 
 ## Try it
 
-Needs Rust 1.91 or later with the `wasm32v1-none` target, Node 22.18 or later, Stellar CLI 30, `jq` and `make`.
+Needs Rust 1.91 or later, Node 22.18 or later and `make`. Building and testing the contracts also needs the `wasm32v1-none` target, Stellar CLI 30 and `jq`.
 
 ```sh
+make web                            # the app, at http://localhost:5173
 make demo                           # payments on testnet, about four minutes, no wallet needed
 make test                           # includes a real .com chain recorded on 2026-12-22
 make fuzz                           # a longer random-input run, about a minute
@@ -80,6 +83,8 @@ scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
 ```
 
 No public domain has a `_stellar-pay` record yet, so the recorded and live tests end at the domain's `_dmarc` TXT record instead. The setting that allows this is compiled only into tests.
+
+In the app, the button "Open a test company" creates everything it needs. You can also let a [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter) play the clerk: it signs one normal transaction per payment. Type any real domain to see whether it signs its DNS and has published an address. To pay a domain of your own, choose the real domain option on the first screen and add the DNS record it shows.
 
 To deploy your own copy to testnet and prove a test domain:
 
@@ -93,8 +98,7 @@ scripts/submit-chain.sh demo chain.json
 To fetch the chain of a domain that does have the record:
 
 ```sh
-npm run build --prefix prover
-node prover/dist/cli.js example.com
+npm start -w prover -- example.com
 ```
 
 ## How it is tested

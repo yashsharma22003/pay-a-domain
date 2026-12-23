@@ -1,0 +1,506 @@
+/* Flat colour fields. Yellow is the company, lilac is the world outside it,
+   red is only ever a refusal. */
+:root {
+  --yellow: #ffd21f;
+  --ink: #16130c;
+  --lilac: #cfc5f7;
+  --red: #d92b16;
+  --white: #ffffff;
+  --soft: color-mix(in srgb, currentColor 68%, transparent);
+  --edge: clamp(1.25rem, 4vw, 3.5rem);
+
+  font-family: "Mona Sans Variable", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.page {
+  display: grid;
+  grid-template: "pay outside" auto "payments payments" auto / minmax(0, 8fr) minmax(0, 5fr);
+  min-height: 100vh;
+}
+
+.pay {
+  grid-area: pay;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem var(--edge) var(--edge);
+  background: var(--yellow);
+}
+
+.outside {
+  grid-area: outside;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 1.5rem var(--edge) var(--edge);
+  background: var(--lilac);
+}
+
+/* Text */
+
+h1 {
+  max-width: 9ch;
+  font-size: clamp(3.25rem, 7.6vw, 7rem);
+  font-weight: 800;
+  font-stretch: 105%;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.375rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+p {
+  max-width: 34rem;
+  text-wrap: pretty;
+}
+
+.note {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.address,
+code {
+  font-family: "Martian Mono Variable", monospace;
+  font-size: 0.86em;
+  font-stretch: 87%;
+  font-weight: 500;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+.hidden {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+[role="alert"] {
+  padding: 0.75rem 1rem;
+  color: var(--white);
+  background: var(--red);
+  border-radius: 0.5rem;
+}
+
+/* Controls */
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+button {
+  padding: 0.65em 1.1em;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 0.6rem;
+}
+
+button.primary {
+  color: var(--yellow);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+button.link,
+button.quiet {
+  padding: 0;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border: 0;
+  border-radius: 0.2rem;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:not(.primary):disabled {
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+button.primary:focus-visible {
+  outline-color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* The company */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: clamp(2rem, 7vh, 5rem);
+}
+
+.wordmark {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.account {
+  display: flex;
+  gap: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.opening {
+  display: grid;
+  gap: 1.75rem;
+  margin-block: auto;
+}
+
+.opening > p:first-of-type {
+  font-size: 1.1875rem;
+}
+
+.slip {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.payee,
+.amount {
+  display: block;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.payee {
+  container-type: inline-size;
+  font-size: clamp(2.25rem, 6vw, 5rem);
+  line-height: 1;
+}
+
+.amount {
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+}
+
+.slip input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0;
+}
+
+.slip input:focus-visible {
+  outline: 0;
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.slip input::placeholder {
+  color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.payee input {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0 0 0.1em;
+  font-size: min(1em, 100cqi / (var(--letters) * 0.6));
+  line-height: 1.15;
+}
+
+.payee input[data-address] {
+  font-family: "Martian Mono Variable", monospace;
+  font-stretch: 75%;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 2.6;
+}
+
+.amount input {
+  width: auto;
+  field-sizing: content;
+  min-width: 2ch;
+  margin-right: 0.15em;
+  appearance: textfield;
+}
+
+.amount input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.decision {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  min-height: 8.5rem;
+  align-content: start;
+}
+
+.decision .primary {
+  padding: 0.75em 1.3em;
+  font-size: 1.25rem;
+}
+
+/* The account's answer: the one thing on the page that is allowed to shout. */
+.stamp {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  align-items: center;
+  width: 100%;
+  margin-block: 0.25rem 0.75rem;
+  padding: 1.25rem 1.6rem 1.4rem;
+  color: var(--white);
+  background: var(--ink);
+  border-radius: 0.9rem;
+  rotate: -1.5deg;
+  animation: stamp 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.stamp strong {
+  font-size: clamp(3rem, 5.4vw, 4.75rem);
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.stamp.refused {
+  background: var(--red);
+}
+
+.stamp.paid strong {
+  color: var(--yellow);
+}
+
+@keyframes stamp {
+  from {
+    scale: 1.35;
+    opacity: 0;
+  }
+}
+
+.proof {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.proof h2 {
+  font-size: 1.0625rem;
+}
+
+.proof ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0;
+  list-style: none;
+}
+
+.proof li {
+  padding: 0.7rem 0.7rem 0.8rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+.proof li b {
+  display: block;
+}
+
+.proof li:first-child {
+  border-radius: 0.6rem 0 0 0.6rem;
+}
+
+.proof li:last-child {
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+
+.proof[data-checked] li {
+  color: var(--yellow);
+  background: var(--ink);
+}
+
+/* Outside the company */
+
+.dns,
+.email {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.dns dl {
+  overflow: hidden;
+  background: var(--white);
+  border-radius: 0.9rem;
+}
+
+.dns dl > div {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.7rem 1.1rem;
+  font-family: "Martian Mono Variable", monospace;
+  font-size: 0.8125rem;
+  font-stretch: 87%;
+}
+
+.dns dt {
+  font-weight: 700;
+}
+
+.dns dd {
+  overflow-wrap: anywhere;
+}
+
+/* Before there is a company, the record is the only thing on this side. */
+.dns:only-child {
+  margin-block: auto;
+}
+
+.dns .record {
+  padding-block: 0.9rem 1.1rem;
+  background: var(--yellow);
+}
+
+.dns .record strong {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dns .record code {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 1em;
+}
+
+.email {
+  padding: 1.25rem 1.4rem 1.4rem;
+  background: var(--white);
+  border-radius: 0.9rem;
+  rotate: 1.2deg;
+}
+
+.email .from {
+  margin-top: -0.9rem;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+/* The record */
+
+.payments {
+  grid-area: payments;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-height: 14rem;
+  padding: 2.25rem var(--edge) 3rem;
+  color: var(--white);
+  background: var(--ink);
+}
+
+.payments ul {
+  padding: 0;
+  list-style: none;
+}
+
+.payments li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  gap: 0.25rem 1.5rem;
+  align-items: baseline;
+  padding-block: 0.8rem;
+  border-top: 1px solid color-mix(in srgb, var(--white) 22%, transparent);
+}
+
+.payments li b {
+  color: var(--yellow);
+}
+
+.payments li[data-refused] b {
+  color: #ff7a66;
+}
+
+.payments small {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+@media (max-width: 60rem) {
+  .page {
+    grid-template: "pay" auto "outside" auto "payments" auto / minmax(0, 1fr);
+  }
+
+  .proof ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .proof li:first-child {
+    border-radius: 0.6rem 0 0 0;
+  }
+
+  .proof li:nth-child(3) {
+    border-radius: 0 0.6rem 0 0;
+  }
+
+  .proof li:nth-child(4) {
+    border-radius: 0 0 0 0.6rem;
+  }
+
+  .proof li:last-child {
+    border-radius: 0 0 0.6rem;
+  }
+
+  .stamp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .payments li {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+
+  .payments li .actions {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    animation: none;
+  }
+}

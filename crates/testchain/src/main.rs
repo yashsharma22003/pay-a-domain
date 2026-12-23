@@ -4,7 +4,7 @@ use std::{
     error::Error,
     time::{SystemTime, UNIX_EPOCH},
 };
-use testchain::{anchor, sign, Request, SignedSet};
+use testchain::{anchor, chain_json};
 
 const USAGE: &str = "Usage:
   testchain anchor
@@ -15,8 +15,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     let output = match args[..] {
         ["anchor"] => anchor_json(),
-        ["sign", zone, address] => chain_json(zone, address, 30 * 24 * 60 * 60)?,
-        ["sign", zone, address, seconds] => chain_json(zone, address, seconds.parse()?)?,
+        ["sign", zone, address] => sign_now(zone, address, 30 * 24 * 60 * 60)?,
+        ["sign", zone, address, seconds] => sign_now(zone, address, seconds.parse()?)?,
         _ => return Err(USAGE.into()),
     };
     println!("{output:#}");
@@ -33,35 +33,7 @@ fn anchor_json() -> Value {
     }])
 }
 
-fn chain_json(zone: &str, address: &str, valid: u32) -> Result<Value, Box<dyn Error>> {
+fn sign_now(zone: &str, address: &str, valid: u32) -> Result<Value, Box<dyn Error>> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    // Signed a little in the past: a ledger's clock runs behind this one.
-    let signed_at = u32::try_from(now)? - 30;
-    let sets = sign(&Request {
-        zone: zone.into(),
-        payment: format!("v=sp1; net=testnet; addr={address}"),
-        signed_at,
-        expires_at: signed_at.checked_add(valid).ok_or("too long")?,
-    });
-    Ok(json!({
-        "format": 1,
-        "testRoot": true,
-        "capturedAt": now,
-        "zone": zone,
-        "txtName": format!("_stellar-pay.{zone}"),
-        "sets": sets.iter().map(set_json).collect::<Vec<_>>(),
-    }))
-}
-
-fn set_json(set: &SignedSet) -> Value {
-    json!({
-        "name": set.name,
-        "type": match set.rtype {
-            dnssec::TYPE_DNSKEY => "DNSKEY",
-            dnssec::TYPE_DS => "DS",
-            _ => "TXT",
-        },
-        "data": hex::encode(&set.data),
-        "signature": hex::encode(&set.signature),
-    })
+    Ok(chain_json(zone, address, now, valid).ok_or("too long")?)
 }

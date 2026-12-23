@@ -1,9 +1,19 @@
 /** Sending transactions to testnet. */
 import {
-  Address, BASE_FEE, Keypair, Networks, Operation, rpc, SorobanDataBuilder, TransactionBuilder,
+  Account,
+  Address,
+  BASE_FEE,
+  Keypair,
+  Networks,
+  Operation,
+  rpc,
+  SorobanDataBuilder,
+  type Transaction,
+  TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
 import { approve } from "./smart-account.ts";
+import { toHex } from "./values.ts";
 
 export const NETWORK = Networks.TESTNET;
 const server = new rpc.Server("https://soroban-testnet.stellar.org");
@@ -24,6 +34,22 @@ export interface ActingFor {
   rule: number;
 }
 
+/** A key in memory or a wallet in the browser. Signs whole transactions. */
+export interface Signer {
+  address: string;
+  sign(tx: Transaction): Promise<Transaction>;
+}
+
+export function keySigner(key: Keypair): Signer {
+  return {
+    address: key.publicKey(),
+    async sign(tx) {
+      tx.sign(key);
+      return tx;
+    },
+  };
+}
+
 export interface Receipt {
   hash: string;
   result: xdr.ScVal | undefined;
@@ -32,13 +58,16 @@ export interface Receipt {
 }
 
 /** The network's preview says that the call would fail. */
-class Refused extends Error {
+export class Refused extends Error {
+  readonly events: xdr.DiagnosticEvent[];
+
   constructor({ error, events }: rpc.Api.SimulateTransactionErrorResponse) {
     const log = events.map(({ event }) => {
       const { topics, data } = event.body.v0;
       return JSON.stringify([...topics, data].map((value) => value.toJson()));
     });
     super([error, ...log].join("\n"));
+    this.events = events;
   }
 }
 
@@ -60,61 +89,68 @@ export function errorCode(events: xdr.DiagnosticEvent[], contract: string): numb
   return undefined;
 }
 
-/** Creates an account with test XLM. */
-export async function newWallet(): Promise<Keypair> {
-  const wallet = Keypair.random();
-  await server.fundAddress(wallet.publicKey());
-  return wallet;
+/** Gives an account test XLM, which also creates it. */
+export async function fund(address: string): Promise<void> {
+  await server.fundAddress(address);
 }
 
-/** Sends classic operations, which need no preview. */
-export async function sendClassic(operations: xdr.Operation[], signers: Keypair[]) {
-  const [source] = signers;
-  if (source === undefined) throw new Error("No signer");
-  const tx = (await builder(source, operations)).build();
-  tx.sign(...signers);
-  await submit(tx);
+/** Sends classic operations, which need no preview. The first key pays. */
+export async function sendClassic(
+  operations: xdr.Operation[],
+  keys: [Keypair, ...Keypair[]],
+): Promise<void> {
+  const tx = (await builder(keys[0].publicKey(), operations)).build();
+  tx.sign(...keys);
+  succeeded(await finish(tx));
 }
 
 /** Previews a contract call, approves it, and sends it. */
 export async function send(
-  source: Keypair,
+  source: Signer,
   operation: xdr.Operation,
   acting?: ActingFor,
 ): Promise<Receipt> {
-  const preview = await simulate(source, operation);
+  const preview = await simulate(source.address, operation);
   let approved = operation;
   let final = preview;
   if (acting !== undefined) {
-    approved = await approveAs(source, operation, preview, acting);
+    approved = approveAs(source.address, operation, preview, acting);
     // The first preview skips the account's own checks. This one runs them.
-    final = await simulate(source, approved);
+    final = await simulate(source.address, approved);
   }
-  const tx = rpc.assembleTransaction(await transaction(source, approved), final).build();
-  tx.sign(source);
-  const { txHash, returnValue } = await submit(tx);
+  const tx = (await builder(source.address, [approved])).build();
+  const ready = rpc.assembleTransaction(tx, final).build();
+  const { txHash, returnValue } = succeeded(await finish(await source.sign(ready)));
   return { hash: txHash, result: returnValue, resources: final.transactionData.build() };
 }
 
-export const invoke = (source: Keypair, call: Call, acting?: ActingFor) =>
+export const invoke = (source: Signer, call: Call, acting?: ActingFor) =>
   send(source, operationFor(call), acting);
+
+/** Asks a contract without sending anything. */
+export async function read(call: Call): Promise<xdr.ScVal | undefined> {
+  // A preview needs a source account, but not one that exists.
+  const nobody = new Account(Keypair.random().publicKey(), "0");
+  const tx = builderFor(nobody, [operationFor(call)]).build();
+  return checked(await server.simulateTransaction(tx)).result?.retval;
+}
 
 /**
  * Sends a payment that will be refused, so that the refusal is on the public
- * ledger. A failed preview does not list the ledger entries
- * the transaction needs, so they are taken from an earlier, allowed payment
- * and adjusted to the new recipient.
+ * ledger. A failed preview does not list the ledger entries the transaction
+ * needs, so they are taken from an earlier, allowed payment and adjusted to
+ * the new recipient.
  */
 export async function sendRefused(
-  source: Keypair,
+  source: Signer,
   call: Call,
   acting: ActingFor,
   allowed: { resources: xdr.SorobanTransactionData; recipient: string },
   recipient: string,
 ): Promise<{ hash: string; events: xdr.DiagnosticEvent[] }> {
   const operation = operationFor(call);
-  const preview = await simulate(source, operation);
-  const approved = await approveAs(source, operation, preview, acting);
+  const preview = await simulate(source.address, operation);
+  const approved = approveAs(source.address, operation, preview, acting);
   const keys = (entry: xdr.LedgerKey[]) =>
     entry.map((key) => replaceAccount(key, allowed.recipient, recipient));
   const old = new SorobanDataBuilder(allowed.resources);
@@ -122,15 +158,14 @@ export async function sendRefused(
     .getReadWrite()
     .filter(isNonce);
   const resources = old
-    .setFootprint(
-      keys(old.getReadOnly()),
-      [...keys(old.getReadWrite()).filter((key) => !isNonce(key)), ...nonces],
-    )
+    .setFootprint(keys(old.getReadOnly()), [
+      ...keys(old.getReadWrite()).filter((key) => !isNonce(key)),
+      ...nonces,
+    ])
     .build();
   const fee = BigInt(BASE_FEE) + resources.resourceFee;
-  const tx = (await builder(source, [approved], fee.toString())).setSorobanData(resources).build();
-  tx.sign(source);
-  const done = await finish(tx);
+  const tx = await builder(source.address, [approved], fee.toString());
+  const done = await finish(await source.sign(tx.setSorobanData(resources).build()));
   if (done.status !== rpc.Api.GetTransactionStatus.FAILED) {
     throw new Error(`Transaction ${done.txHash} was not refused: ${done.status}`);
   }
@@ -140,25 +175,26 @@ export async function sendRefused(
 const operationFor = ({ contract, method, args }: Call) =>
   Operation.invokeContractFunction({ contract, function: method, args });
 
-async function builder(source: Keypair, operations: xdr.Operation[], fee = BASE_FEE) {
-  const account = await server.getAccount(source.publicKey());
+function builderFor(account: Account, operations: xdr.Operation[], fee = BASE_FEE) {
   const tx = new TransactionBuilder(account, { fee, networkPassphrase: NETWORK });
   for (const operation of operations) tx.addOperation(operation);
   return tx.setTimeout(TIMEOUT_SECONDS);
 }
 
-const transaction = async (source: Keypair, operation: xdr.Operation) =>
-  (await builder(source, [operation])).build();
+const builder = async (source: string, operations: xdr.Operation[], fee?: string) =>
+  builderFor(await server.getAccount(source), operations, fee);
 
-async function simulate(source: Keypair, operation: xdr.Operation) {
-  const preview = await server.simulateTransaction(await transaction(source, operation));
+const simulate = async (source: string, operation: xdr.Operation) =>
+  checked(await server.simulateTransaction((await builder(source, [operation])).build()));
+
+function checked(preview: rpc.Api.SimulateTransactionResponse) {
   if (rpc.Api.isSimulationError(preview)) throw new Refused(preview);
   return preview;
 }
 
 /** The same operation, approved in the name of a smart account. */
-async function approveAs(
-  source: Keypair,
+function approveAs(
+  signer: string,
   operation: xdr.Operation,
   preview: rpc.Api.SimulateTransactionSuccessResponse,
   acting: ActingFor,
@@ -169,17 +205,14 @@ async function approveAs(
     func: body.invokeHostFunctionOp.hostFunction,
     auth: approve(preview.result?.auth ?? [], {
       ...acting,
-      signer: source.publicKey(),
+      signer,
       validUntil: preview.latestLedger + APPROVAL_LEDGERS,
       networkPassphrase: NETWORK,
     }),
   });
 }
 
-type SignedTransaction = ReturnType<TransactionBuilder["build"]>;
-
-async function submit(tx: SignedTransaction) {
-  const done = await finish(tx);
+function succeeded(done: rpc.Api.GetTransactionResponse) {
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`Transaction ${done.txHash}: ${done.status}`);
   }
@@ -187,7 +220,7 @@ async function submit(tx: SignedTransaction) {
 }
 
 /** Sends a transaction and waits until it is on the ledger, failed or not. */
-async function finish(tx: SignedTransaction) {
+async function finish(tx: Transaction) {
   const { hash, status, errorResult } = await server.sendTransaction(tx);
   if (status !== "PENDING") {
     throw new Error(`Not accepted: ${status} ${JSON.stringify(errorResult?.toJson())}`);
@@ -197,12 +230,8 @@ async function finish(tx: SignedTransaction) {
 
 /** Replaces one account by another wherever a ledger key names it. */
 function replaceAccount(key: xdr.LedgerKey, from: string, to: string): xdr.LedgerKey {
-  const raw = (account: string) => Buffer.from(Keypair.fromPublicKey(account).rawPublicKey());
-  const hex = Buffer.from(key.toXdr()).toString("hex");
-  return xdr.LedgerKey.fromXdr(
-    hex.replaceAll(raw(from).toString("hex"), raw(to).toString("hex")),
-    "hex",
-  );
+  const raw = (account: string) => toHex(Keypair.fromPublicKey(account).rawPublicKey());
+  return xdr.LedgerKey.fromXdr(toHex(key.toXdr()).replaceAll(raw(from), raw(to)), "hex");
 }
 
 const isNonce = (key: xdr.LedgerKey) =>

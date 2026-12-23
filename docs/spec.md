@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 4, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 4 are built. The rest is still a plan.
+Draft 5, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 5 are built. The rest is still a plan.
 
 ## 1. What we are building
 
@@ -34,8 +34,9 @@ Steps 4 and 5 are separate transactions. The app hides this.
 | `spending-limit` | OpenZeppelin's spending limit policy, unchanged | same |
 | `account` | OpenZeppelin smart account that sets up its own rules and guards them | same |
 | `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order | Node 22 |
-| `demo` | Script: runs allowed and refused payments on testnet | Node 22, JS SDK 17 |
-| `web` | One screen: pay a domain, then the fake wallet-change attack | React, Stellar Wallets Kit |
+| `client` | TypeScript library: opens an account, submits proofs, pays. Shared by the next two | JS SDK 17 |
+| `demo` | Scripts: allowed and refused payments on testnet, and the daily proof renewal | Node 22 |
+| `web` | One screen: pay a domain, then the fake wallet-change attack | React, Varial's SDK. Test domains are signed in the browser by `testchain`, compiled to Wasm |
 
 `registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. Contracts built with SDK 28 run on Protocol 30, as the testnet deployment shows.
 

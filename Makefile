@@ -1,20 +1,36 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build test demo fuzz budget check
+.PHONY: build web web-build test demo fuzz budget check
 
 build:
 	stellar contract build
 
+node_modules: package-lock.json
+	npm ci
+	touch node_modules
+
+# Signs test domains in the browser, with the same code that the tests use.
+TESTCHAIN := target/wasm32-unknown-unknown/release/testchain.wasm
+$(TESTCHAIN): $(wildcard crates/testchain/src/*.rs crates/dnssec/src/*.rs) Cargo.lock
+	rustup target add wasm32-unknown-unknown
+	cargo rustc -p testchain --lib --crate-type cdylib --release --target wasm32-unknown-unknown
+
+# The app, at http://localhost:5173. It uses the contracts on testnet.
+web: node_modules $(TESTCHAIN)
+	npm run dev -w web
+
+# The app as static files in web/dist, for any web host.
+web-build: node_modules $(TESTCHAIN)
+	npm run build -w web
+
 # The integration tests run the built contracts.
-test: build
+test: build node_modules
 	cargo test
-	npm ci --prefix prover
-	npm test --prefix prover
+	npm test
 
 # Real payments on testnet, allowed and refused. Creates its own wallets.
-demo:
-	npm ci --prefix demo
-	npm start --prefix demo --silent
+demo: node_modules
+	npm start -w demo --silent
 
 # The random-input tests again, longer and from a new seed. To repeat a run,
 # pass the seed it printed: make fuzz SEED=123
@@ -32,6 +48,4 @@ budget: build
 check: test budget
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
-	npm run typecheck --prefix prover
-	npm ci --prefix demo
-	npm run typecheck --prefix demo
+	npm run typecheck

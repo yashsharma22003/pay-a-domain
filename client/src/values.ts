@@ -22,3 +22,9 @@ export const single = (key: xdr.ScVal, val: xdr.ScVal) =>
 
 /** A G-account or contract that approves with its own signature. */
 export const delegated = (signer: string) => list(symbol("Delegated"), address(signer));
+
+/** Buffer exists only in Node. This code also runs in the browser. */
+export const toHex = (data: Uint8Array) =>
+  Array.from(data, (byte) => byte.toString(16).padStart(2, "0")).join("");
+export const fromHex = (hex: string) =>
+  Uint8Array.from(hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16));

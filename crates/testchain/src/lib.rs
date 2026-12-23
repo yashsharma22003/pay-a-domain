@@ -3,6 +3,12 @@
 //! It uses the algorithms a real `.com` domain uses (RSA-2048 root, P-256
 //! below) and record sets of the same size. The keys are in this repository, so
 //! **a registry that trusts this root proves nothing about real domains**.
+#[cfg(target_family = "wasm")]
+mod browser;
+mod output;
+
+pub use output::chain_json;
+
 use dnssec::{ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256, TYPE_DNSKEY, TYPE_DS, TYPE_TXT};
 use num_bigint::BigUint;
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
