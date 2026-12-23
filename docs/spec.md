@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Planning document: nothing described here is built yet.
+Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 and 2 are built. The rest is still a plan.
 
 ## 1. What we are building
 
@@ -52,7 +52,7 @@ For a `.com` domain, six signed record sets in this order:
 
 **Supported in version 1:** algorithm 13 (P-256) and algorithm 8 (RSA) with 2048-bit keys and exponent 65537; SHA-256 DS digests. Anything else returns a clear error. Some zones still use smaller RSA keys and will not work.
 
-**Root anchor:** KSK-2024, key tag 38696, SHA-256 digest `683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16`. I took this from the Unbound source. Check it against IANA's published `root-anchors.xml` before deploying.
+**Root anchor:** KSK-2024, key tag 38696, SHA-256 digest `683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16`. It matches IANA's published `root-anchors.xml`, which is in the test fixtures.
 
 ## 5. Rules the verifier must enforce
 
@@ -87,12 +87,15 @@ Each rule gets at least one test that breaks it.
 
 **Registry**
 - `__constructor(anchors, network)`
-- `prove(chain) -> Binding`: open to anyone
-- `resolve(domain) -> Option<Binding>`: returns nothing once expired
+- `prove(chain) -> Option<Binding>`: open to anyone; returns nothing for `addr=none`
+- `resolve(domain) -> Option<Binding>`: returns nothing if never proven, expired or stopped
+- `anchors()`, `network()`: the settings fixed at deployment
 
 `Binding = { address, since, signed_at, expires_at }`. `since` resets only when the address changes. It must survive expiry, so re-proving the same address does not restart the waiting period.
 
 `signed_at` and the last address, including `addr=none`, must survive expiry too. `prove` checks rule 14 against them even when `resolve` returns nothing. Otherwise a retired address whose old signature is still valid could be replayed as soon as the newer binding expires. They must also not be lost when contract storage is archived: a missing record may mean "never proven" only if it really was never proven.
+
+A new proof of the same address can extend a binding but not shorten it. Otherwise anyone could submit a proof that is about to expire and block payments. A change of address, or `addr=none`, takes effect at once.
 
 There is no admin and no upgrade function. In version 1 a new root key means deploying a new Registry. Automatic root key rollover (RFC 5011) is a stretch goal.
 
@@ -136,11 +139,12 @@ The last four go in the README as stated limits.
 | RSA-2048 in contract code | 23.9M CPU instructions, 5.5 KB contract, tampered signature refused |
 | Same code on **real DNS data** | Three real signed record sets from 2019 verified: root keys, `xyz` DS, `xyz` keys. They come from ENS's public test file |
 | P-256, built in | 3.3M instructions |
-| Signatures for one `.com` proof | About 61M of 400M allowed, before parsing |
+| One full proof in the release `registry`, parsing and storage included | 58M of the 400M instructions allowed, on testnet with the test chain |
+| Real chains on testnet | `probe` accepted the live chains of `cloudflare.com` and `nic.online` on 23 Dec 2026 |
 | High-S signatures | Refused by Stellar's host code, confirmed in source |
 | Policy hook | Receives the token call and can refuse it, confirmed in OpenZeppelin source |
 
-**Not checked yet:** a current live chain (this environment cannot reach DNS servers), the cost of parsing, and the policy running on testnet.
+**Not checked yet:** a `_stellar-pay` record on a real domain, and the policy running on testnet.
 
 ## 9. Milestones
 
@@ -173,7 +177,7 @@ Everything except the last proof is built and tested without a domain. Adding th
 | Code | Release build | The same release build, same Wasm hash |
 
 - The anchor is set in the constructor and no function can change it, so a test root cannot be switched on in the real registry. `anchors()` returns it, so anyone can check which root a registry trusts.
-- The release build has no test feature, no alternative record name and no bypass. A test compares the Wasm hash of both deployments.
+- The release build has no test feature, no alternative record name and no bypass. `scripts/deploy-testnet.sh` uploads the Wasm once and creates both registries from that hash.
 - Each `payee-policy` is tied to one registry when it is deployed.
 - The web app labels the demo registry "test root" wherever it shows a proof.
 
@@ -182,15 +186,18 @@ Everything except the last proof is built and tested without a domain. Adding th
 | Need | Substitute | What it proves |
 |---|---|---|
 | Full payment flow, wallet change, replay, `addr=none` | `testchain`: a tool that signs a complete six-step chain with test keys, using the same algorithms as `.com` (RSA-2048 root, P-256 below) and record sets of realistic size | Our rules, the policy and the real cost of `prove` |
-| Real DNS data | Recorded live chains for existing signed domains: the real root key down to the domain's keys and one of its own TXT records | Our parser and signature checks agree with real DNS servers |
-| Real chain on testnet | `probe`: a small separate contract that checks a recorded live chain against the IANA key. It stores nothing, and `registry` and `payee-policy` never call it | Real data fits the network limits |
+| Real DNS data | Recorded live chains for existing signed domains, in local tests: the real root key down to the domain's keys and one of its own TXT records | Our parser and signature checks agree with real DNS servers |
+| Real chain on testnet | `probe`: a small separate contract that checks the first five steps of a live chain, from the IANA key to the domain's own keys. It cannot check a payment record, stores nothing, and is never called by `registry` or `payee-policy` | Real data fits the network limits |
+
+A chain for `probe` must be fetched just before it is sent, because some signatures last only a day or two.
 
 These do not prove that a `_stellar-pay` record on a real domain passes end to end. Only the real domain does, and the README must not claim it before then.
 
 **When the domain arrives**
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
-2. Run `make demo-live DOMAIN=...`. It fetches the chain and proves it on the real registry.
-3. Put the domain and the transaction hash in the README, and point the daily job at the domain.
+2. Deploy a `payee-policy` tied to the real registry. The demo policy keeps using the demo registry.
+3. Run `make demo-live DOMAIN=...`. It fetches the chain and proves it on the real registry.
+4. Put the domain and the transaction hash in the README, and point the daily job at the domain.
 
 ## 11. Making it easy to judge
 
