@@ -1,0 +1,6 @@
+# The deployed contracts were built with this version. Another version builds
+# different Wasm, so its hash would not match the one on testnet.
+[toolchain]
+channel = "1.97.0"
+targets = ["wasm32v1-none"]
+components = ["rustfmt", "clippy"]

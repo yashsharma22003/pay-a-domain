@@ -36,7 +36,7 @@ Both registries run the same Wasm. Only the root key given at deployment differs
 
 ## Try it
 
-Needs Rust 1.91 or later with the `wasm32v1-none` target, Node 22.18 or later, Stellar CLI 30, `jq` and `make`.
+Needs [rustup](https://rustup.rs), Node 22.18 or later, Stellar CLI 30.1.0, `jq` and `make`. `rust-toolchain.toml` selects Rust 1.97.0 and the `wasm32v1-none` target.
 
 ```sh
 make test                           # includes a real .com chain recorded on 2026-12-22
@@ -45,6 +45,19 @@ scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
 ```
 
 No public domain has a `_stellar-pay` record yet, so the recorded and live tests end at the domain's `_dmarc` TXT record instead. The setting that allows this is compiled only into tests.
+
+To check that the contracts on testnet were built from this source:
+
+```sh
+stellar contract build --locked
+sha256sum target/wasm32v1-none/release/registry.wasm
+jq -r .registryWasmHash deployments/testnet.json   # the hash above should match
+stellar contract fetch --network testnet --out-file target/deployed.wasm \
+  --id "$(jq -r .registries.real deployments/testnet.json)"
+sha256sum target/deployed.wasm                     # and so should this one
+```
+
+The hashes match only with Rust 1.97.0 and Stellar CLI 30.1.0, because both write their version into the Wasm.
 
 To deploy your own copy to testnet and prove a test domain:
 
