@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test demo demo-live fuzz budget check
+.PHONY: build web web-build test demo demo-live fuzz budget compare lint check
 
 build:
 	stellar contract build
@@ -12,7 +12,6 @@ node_modules: package-lock.json
 # Signs test domains in the browser, with the same code that the tests use.
 TESTCHAIN := target/wasm32-unknown-unknown/release/testchain.wasm
 $(TESTCHAIN): $(wildcard crates/testchain/src/*.rs crates/dnssec/src/*.rs) Cargo.lock
-	rustup target add wasm32-unknown-unknown
 	cargo rustc -p testchain --lib --crate-type cdylib --release --target wasm32-unknown-unknown
 
 # The app, at http://localhost:5173. It uses the contracts on testnet.
@@ -48,9 +47,20 @@ fuzz:
 # Runs the built registry and fails if one proof uses over 200M instructions.
 budget: build
 	REGISTRY_WASM=$(CURDIR)/$(WASM)/registry.wasm \
-		cargo test -p registry -- --ignored --nocapture proof_fits_the_budget
+		cargo test -- --ignored --nocapture proof_fits_the_budget
 
-check: test budget
+# Fails if this source does not build the registry and account on testnet.
+compare: build
+	@for name in registry account; do \
+		hash=$$(sha256sum $(WASM)/$$name.wasm | cut -d' ' -f1); \
+		grep -q "\"$${name}WasmHash\": \"$$hash\"" deployments/testnet.json \
+			&& echo "$$name: same as on testnet" \
+			|| { echo "$$name: differs from testnet ($$hash)"; exit 1; }; \
+	done
+
+lint: node_modules
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 	npm run typecheck
+
+check: test budget lint

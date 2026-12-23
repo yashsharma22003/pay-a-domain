@@ -27,7 +27,7 @@ You need Node 22.18 or later and `make`. There are no environment variables to s
 make demo
 ```
 
-It prints a link for every transaction. For the app you also need [Rust](https://rustup.rs) 1.91 or later:
+It prints a link for every transaction. For the app you also need Rust, installed with [rustup](https://rustup.rs), which picks the right version by itself:
 
 ```sh
 make web        # http://localhost:5173
@@ -38,10 +38,10 @@ Press "Open a test company", approve the supplier and pay it. Then try what the 
 To check the code, you also need [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30:
 
 ```sh
-rustup target add wasm32v1-none
 make test                           # includes a real .com chain recorded on 2026-12-22
 make fuzz                           # a longer random-input run
 make budget                         # measures one proof in the built contract
+make compare                        # the build is the same Wasm that runs on testnet
 scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
 ```
 

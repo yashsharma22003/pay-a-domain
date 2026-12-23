@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# A newer push replaces the run for the older one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -12,9 +17,9 @@ env:
   CLI_SHA256: 3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b
 
 jobs:
-  check:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,8 +31,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: rust-${{ hashFiles('Cargo.lock') }}
-      - run: rustup target add wasm32v1-none
+          key: test-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Install Stellar CLI
         run: |
           curl -fsSL "$CLI" -o "$RUNNER_TEMP/cli.tar.gz"
@@ -35,5 +39,24 @@ jobs:
           mkdir "$RUNNER_TEMP/cli"
           tar -xzf "$RUNNER_TEMP/cli.tar.gz" -C "$RUNNER_TEMP/cli"
           echo "$RUNNER_TEMP/cli" >> "$GITHUB_PATH"
-      - run: make check
+      - run: make test
+      - run: make budget
+      - run: make compare
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: lint-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: make lint
       - run: make web-build

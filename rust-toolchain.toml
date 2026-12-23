@@ -1,0 +1,6 @@
+# The version that built the contracts on testnet, so that a build from this
+# source gives the same Wasm.
+[toolchain]
+channel = "1.97.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32v1-none", "wasm32-unknown-unknown"]
