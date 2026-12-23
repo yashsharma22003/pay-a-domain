@@ -1,0 +1,15 @@
+[package]
+name = "account"
+description = "Company account that can pay only through the payee policy. Unaudited."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+# OpenZeppelin's account library needs this SDK version.
+soroban-sdk = "28.0.0"
+stellar-accounts = "0.8.0"

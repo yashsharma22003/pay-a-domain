@@ -1,34 +1,55 @@
 #!/bin/sh
 # Builds the contracts, deploys them to testnet and writes the contract IDs to
-# deployments/testnet.json. Creates and funds a throwaway key if needed.
+# deployments/testnet.json. Contracts already listed there are kept: delete the
+# file to deploy everything again. Creates and funds a throwaway key if needed.
 # Usage: scripts/deploy-testnet.sh
 #
-# The registry is deployed twice from one uploaded Wasm:
+# The registry and the payee policy are deployed twice from the same Wasm:
 #   demo  trusts the test root in crates/testchain, whose key is public
 #   real  trusts the DNS root key, KSK-2024
+# A company deploys its own account from the uploaded account Wasm.
 set -eu
 cd "$(dirname "$0")/.."
 key=${STELLAR_KEY:-pay-a-domain}
+# Seconds before a new address can be paid. Short here so that a demo can show
+# it. A company would use a day or more.
+waiting_period=${WAITING_PERIOD:-60}
 stellar keys public-key "$key" >/dev/null 2>&1 ||
   stellar keys generate "$key" --network testnet --fund
 
 stellar contract build --quiet
 wasm=target/wasm32v1-none/release
 tx="--source-account $key --network testnet"
-registry_hash=$(stellar contract upload --wasm "$wasm/registry.wasm" $tx)
-
-deploy_registry() {
-  stellar contract deploy --wasm-hash "$registry_hash" $tx -- \
-    --anchors "$1" --network '"Testnet"'
-}
-demo=$(deploy_registry "$(cargo run --quiet -p testchain -- anchor)")
-real=$(deploy_registry "$(cat scripts/root-anchor.json)")
-probe=$(stellar contract deploy --wasm "$wasm/probe.wasm" $tx)
-
+file=deployments/testnet.json
 mkdir -p deployments
-jq -n --arg demo "$demo" --arg real "$real" --arg probe "$probe" --arg hash "$registry_hash" '{
-  network: "testnet",
-  registryWasmHash: $hash,
-  registries: { demo: $demo, real: $real },
-  probe: $probe
-}' | tee deployments/testnet.json
+[ -f "$file" ] || echo '{ "network": "testnet" }' >"$file"
+
+# Runs a command and stores what it prints, unless the entry already exists.
+once() {
+  entry=$1 && shift
+  [ "$(jq "$entry" "$file")" = null ] || return 0
+  value=$("$@")
+  jq --arg value "$value" "$entry = \$value" "$file" >"$file.new"
+  mv "$file.new" "$file"
+}
+id() { jq -r "$1" "$file"; }
+upload() { stellar contract upload --wasm "$wasm/$1.wasm" $tx; }
+deploy() {
+  name=$1 && shift
+  stellar contract deploy --wasm "$wasm/$name.wasm" $tx -- "$@"
+}
+
+once .registryWasmHash upload registry
+once .registries.demo deploy registry \
+  --anchors "$(cargo run --quiet -p testchain -- anchor)" --network '"Testnet"'
+once .registries.real deploy registry \
+  --anchors "$(cat scripts/root-anchor.json)" --network '"Testnet"'
+once .probe deploy probe
+once .waitingPeriod echo "$waiting_period"
+for name in demo real; do
+  once ".payeePolicies.$name" deploy payee_policy \
+    --registry "$(id ".registries.$name")" --waiting_period "$(id .waitingPeriod)"
+done
+once .spendingLimit deploy spending_limit
+once .accountWasmHash upload account
+cat "$file"

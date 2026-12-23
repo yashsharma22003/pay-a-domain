@@ -1,0 +1,15 @@
+[package]
+name = "integration-tests"
+description = "Runs all contracts together, with real proofs and real authorization."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+dnssec-host.workspace = true
+registry = { path = "../contracts/registry" }
+soroban-sdk = { workspace = true, features = ["hazmat-address", "testutils"] }
+testchain.workspace = true

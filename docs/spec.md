@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 3 are built. The rest is still a plan.
+Draft 4, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 4 are built. The rest is still a plan.
 
 ## 1. What we are building
 
@@ -31,11 +31,13 @@ Steps 4 and 5 are separate transactions. The app hides this.
 | `dnssec` | Pure Rust `no_std` library: record parser, chain rules, RSA. No storage | Rust, tested natively and as Wasm |
 | `registry` | Contract: checks proofs, stores domain to address | Soroban SDK 30 |
 | `payee-policy` | Contract: policy for OpenZeppelin smart accounts | `stellar-accounts` 0.8.0, which requires SDK 28 |
-| `account` | Thin OpenZeppelin smart account | same |
-| `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order, builds the call | Node 22, JS SDK 17 |
+| `spending-limit` | OpenZeppelin's spending limit policy, unchanged | same |
+| `account` | OpenZeppelin smart account that sets up its own rules and guards them | same |
+| `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order | Node 22 |
+| `demo` | Script: runs allowed and refused payments on testnet | Node 22, JS SDK 17 |
 | `web` | One screen: pay a domain, then the fake wallet-change attack | React, Stellar Wallets Kit |
 
-`registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. SDK 28 contracts should run on Protocol 30; milestone 4 proves it.
+`registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. Contracts built with SDK 28 run on Protocol 30, as the testnet deployment shows.
 
 ## 4. The proof
 
@@ -99,20 +101,36 @@ A new proof of the same address can extend a binding but not shorten it. Otherwi
 
 There is no admin and no upgrade function. In version 1 a new root key means deploying a new Registry. Automatic root key rollover (RFC 5011) is a stretch goal.
 
-**Payee policy**, stored per smart account
-- `approve_domain` / `remove_domain`: company admins only
-- `link(domain)`: open to anyone; records which approved domain an address belongs to, after checking the Registry
+**Payee policy**, one deployment for many accounts
+- `__constructor(registry, waiting_period)`: neither can be changed later, not even by an account's admins
+- `approve_domain(account, domain)` / `remove_domain(account, domain)`: company admins only
+- `link(account, domain) -> Payee`: open to anyone; records which approved domain an address belongs to, after checking the Registry
+- `payee(account, domain) -> Option<Payee>`: the address, until when it is valid, and from when it can be paid
 - `enforce(...)`: called by the smart account on each payment
 
 **`enforce` allows a payment only if all of these hold**
-1. The call is `transfer` on an allowed token, from this account, with a positive amount. `approve`, `burn` and everything else are refused.
-2. The recipient is linked to a domain that is still approved. Muxed addresses are reduced to their base address first.
-3. The Registry still resolves that domain to this address, and it has not expired.
-4. The address has been in place longer than the waiting period: 48 hours by default, 60 seconds in the demo.
+1. One of the rule's signers signed. OpenZeppelin's account leaves this check to the policy.
+2. The call is `transfer` on the rule's token, from this account, with a positive amount. `approve`, `burn` and everything else are refused.
+3. The recipient is linked to a domain that is still approved. Muxed addresses are reduced to their base address first.
+4. The Registry still resolves that domain to this address, and it has not expired.
+5. The waiting period is over: 48 hours suggested, 60 seconds in the demo. It runs from the later of two moments: when the Registry first saw the address, and when the account approved the domain. Without the second, a wrongly approved domain whose address was proven long ago could be paid at once.
 
 OpenZeppelin's existing spending limit policy sits on the same rule, so a stolen clerk key cannot drain the account to a real supplier.
 
-The clerk's signer gets only this rule. The admin signers hold the approval rule. **A leftover default rule on the account would bypass everything**, so setup must create none, and a test must prove it.
+**Account**
+
+The constructor creates exactly three rules. Whoever signs must name the rule they use.
+
+| Rule | Allows | Signers | Policies |
+|---|---|---|---|
+| 0 | Calls to the account itself: change signers and rules | All admins | None |
+| 1 | Calls to the payee policy: approve and remove domains | All admins | None |
+| 2 | Calls to the token | Any one clerk | Payee policy and spending limit |
+
+- A default rule matches any call and would bypass everything, so none is created and none can be added.
+- A new rule for any other contract must carry the payee policy, and the policy cannot be taken off a rule.
+- There is no general `execute` function. A call that the account makes itself needs no signature check, so `execute` would let admins skip the token's rule.
+- There is no upgrade function.
 
 ## 7. Attacks
 
@@ -127,7 +145,7 @@ The clerk's signer gets only this rule. The admin signers hold the approval rule
 | Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
 | Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it |
-| Admin keys stolen | **Not stopped** |
+| Admin keys stolen | **Delayed, not stopped.** A thief must first approve a domain of their own, which starts the waiting period. They can also raise the spending limit and lock the real admins out |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
 
 The last four go in the README as stated limits.
@@ -142,11 +160,12 @@ The last four go in the README as stated limits.
 | One full proof in the release `registry`, parsing and storage included | 58M of the 400M instructions allowed, on testnet with the test chain |
 | Real chains on testnet | `probe` accepted the live chains of `cloudflare.com` and `nic.online` on 23 Dec 2026 |
 | High-S signatures | Refused by Stellar's host code, confirmed in source |
-| Policy hook | Receives the token call and can refuse it, confirmed in OpenZeppelin source |
+| Company account on testnet | Two allowed payments and five refused ones, each a real transaction (listed in the README) |
+| Ways around the policy | Tests try each one against the built contracts: default rules, rules without the policy, removing the policy, other rule numbers, missing signatures, other token calls |
 | Agreement with a standard library | 51 real domains: the same 34 accepted by our verifier and by one built on `hickory-proto`; the other 17 use a top-level domain with an RSA key under 2048 bits, which we refuse |
 | Random damage | 60,000 damaged chains with valid signatures: everything we accepted meant the same to the second verifier |
 
-**Not checked yet:** a `_stellar-pay` record on a real domain, and the policy running on testnet.
+**Not checked yet:** a `_stellar-pay` record on a real domain.
 
 ## 9. Milestones
 
@@ -179,8 +198,8 @@ Everything except the last proof is built and tested without a domain. Adding th
 | Code | Release build | The same release build, same Wasm hash |
 
 - The anchor is set in the constructor and no function can change it, so a test root cannot be switched on in the real registry. `anchors()` returns it, so anyone can check which root a registry trusts.
-- The release build has no test feature, no alternative record name and no bypass. `scripts/deploy-testnet.sh` uploads the Wasm once and creates both registries from that hash.
-- Each `payee-policy` is tied to one registry when it is deployed.
+- The release build has no test feature, no alternative record name and no bypass. `scripts/deploy-testnet.sh` creates both registries from the same Wasm.
+- Each `payee-policy` is tied to one registry when it is deployed. There is one for each registry, also from the same Wasm.
 - The web app labels the demo registry "test root" wherever it shows a proof.
 
 **What stands in for the domain**
@@ -197,13 +216,13 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 
 **When the domain arrives**
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
-2. Deploy a `payee-policy` tied to the real registry. The demo policy keeps using the demo registry.
+2. Use the `payee-policy` tied to the real registry. It is already deployed; the demo policy keeps using the demo registry.
 3. Run `make demo-live DOMAIN=...`. It fetches the chain and proves it on the real registry.
 4. Put the domain and the transaction hash in the README, and point the daily job at the domain.
 
 ## 11. Making it easy to judge
 
-- `make demo` runs with no wallet and no domain: it replays a recorded chain at a fixed time in a local test, then shows the attacks failing. It also prints the testnet hashes.
+- `make demo` runs with no wallet and no domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
 - `make demo-live DOMAIN=...` proves any supported domain that has the record.
 - Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job re-proves the demo domain daily through the judging period. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.

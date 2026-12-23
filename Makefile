@@ -1,14 +1,20 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build test fuzz budget check
+.PHONY: build test demo fuzz budget check
 
 build:
 	stellar contract build
 
-test:
+# The integration tests run the built contracts.
+test: build
 	cargo test
 	npm ci --prefix prover
 	npm test --prefix prover
+
+# Real payments on testnet, allowed and refused. Creates its own wallets.
+demo:
+	npm ci --prefix demo
+	npm start --prefix demo --silent
 
 # The random-input tests again, longer and from a new seed. To repeat a run,
 # pass the seed it printed: make fuzz SEED=123
@@ -27,3 +33,5 @@ check: test budget
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 	npm run typecheck --prefix prover
+	npm ci --prefix demo
+	npm run typecheck --prefix demo
