@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { transactionUrl } from "../text.ts";
 
 /** The proof of the domain on the payment slip. */
@@ -40,10 +40,19 @@ export function ProofSteps({
       <ol>
         {steps.map(([signer, what], i) => (
           <li key={signer! + what} data-checked={i < checked || undefined}>
-            <b>{signer}</b> {what}
+            <b>{breakable(signer!)}</b> {breakable(what!)}
           </li>
         ))}
       </ol>
     </section>
   );
 }
+
+/** Lets a long domain break before its ending instead of inside a word. */
+const breakable = (text: string) =>
+  text.split(/(?=\.)/).map((part) => (
+    <Fragment key={part}>
+      <wbr />
+      {part}
+    </Fragment>
+  ));
