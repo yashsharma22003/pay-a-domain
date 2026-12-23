@@ -1,105 +1,152 @@
 # Pay a Domain
 
-Pay a domain, not an address. A Stellar contract finds the address a domain published in its own DNS, checks the domain's DNSSEC signatures on-chain, and a company's smart account refuses to pay anything else.
+**Pay `acme.com`, not `GB7X...`.** A company account on Stellar that pays a supplier only at the address the supplier's own domain has published. A contract checks the domain's DNSSEC signatures itself, starting from the DNS root key. If an email says "we changed our wallet", the account refuses to pay.
 
-**Status: milestone 5 of 7.** On Stellar testnet, a company's account pays the address a test domain has proven and refuses everything else, from the command line or from the web app. No real domain has published a payment record yet. Built for Stellar Hacks: Full Orbit (December 2026). Unaudited.
+![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
-The design is in [docs/spec.md](docs/spec.md).
+Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **No real domain has published a payment record yet**, so the payments below use test domains. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
 
-## What is here
+## Who it is for
 
-- `crates/dnssec`: `no_std` Rust library that checks a DNSSEC chain from the root key to a domain's payment record. It has no dependencies; the caller supplies SHA-256 and P-256.
-- `contracts/registry`: the contract that checks a proof and stores the domain's address. It has no admin and no upgrade function.
-- `contracts/payee-policy`: a policy for OpenZeppelin smart accounts. It allows a token transfer only to the proven address of a domain the company approved, after a waiting period.
-- `contracts/account`: the company's account, an OpenZeppelin smart account. It has no rule, and admins cannot add one, that lets tokens leave without the payee policy.
-- `contracts/spending-limit`: OpenZeppelin's spending limit policy as a contract of its own.
-- `contracts/probe`: a small contract that runs the same verifier on real domains. It stores nothing.
-- `contracts/common`: connects the library to Stellar's built-in SHA-256 and P-256.
-- `crates/testchain`: signs complete chains with test keys.
-- `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and writes it as JSON in signing order. It does not check signatures; the library does.
-- `web`: the app. Pay a test domain, then try the wallet-change scam. Keys are created in the browser and hold only test money.
-- `client`: TypeScript code that the app and the demo share: opening an account, submitting proofs, paying.
-- `demo`: runs a company's payments on testnet, allowed and refused. Also renews a domain's proof, which `.github/workflows/renew.yml` does every day.
-- `integration-tests`: the same contracts together, as built for release.
+Finance teams that pay suppliers in stablecoins, and the suppliers who want to be paid at the right address.
+
+Business email compromise cost its victims [over $3 billion in 2025](https://therecord.media/cyber-fraud-surges-to-17-billion-fbi-ic3), according to the FBI. That counts all payments, not only crypto. One common version is a single email with new payment details. A token transfer is hard to take back, so the check has to come first.
+
+| Someone writes "please use our new wallet" | List of approved addresses | Pay a Domain |
+|---|---|---|
+| It is a scam | The employee is fooled and updates the list | Refused. The domain still publishes the old address |
+| It is true | The employee has to find out and update the list | The domain publishes the new address, and it can be paid after a waiting period |
+
+**Why not a Stellar federation address?** Names like `billing*acme.com` are looked up on a web server, and the payer has to trust the answer. A contract cannot make that check. DNSSEC records carry signatures, so here the paying account can refuse on its own, whatever the app or the employee says.
+
+## How to run
+
+You need Node 22.18 or later and `make`. There are no environment variables to set and no wallet to bring. This one command runs the whole story on testnet, about four and a half minutes with two payments made and five refused:
+
+```sh
+make demo
+```
+
+It prints a link for every transaction. For the app you also need [Rust](https://rustup.rs) 1.91 or later:
+
+```sh
+make web        # http://localhost:5173
+```
+
+Press "Open a test company", approve the supplier and pay it. Then try what the email on the right asks for.
+
+To check the code, you also need [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30:
+
+```sh
+rustup target add wasm32v1-none
+make test                           # includes a real .com chain recorded on 2026-12-22
+make fuzz                           # a longer random-input run
+make budget                         # measures one proof in the built contract
+scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
+```
+
+## How it works
+
+1. The supplier adds one DNS record: `_stellar-pay.acme.com TXT "v=sp1; net=testnet; addr=G..."`. Its DNS provider signs it. The address can be an account (`G...`) or a smart wallet (`C...`).
+2. The company's admins approve `acme.com` once.
+3. Anyone submits the six signed record sets that lead from the DNS root through `.com` to that record. The **registry** contract checks every signature and stores the address for at most seven days.
+4. A clerk sends an ordinary token transfer from the company's smart account.
+5. The account asks the **payee policy**. It allows the transfer only if the recipient is the current address of an approved domain and the waiting period is over.
+
+Nobody runs an oracle or a directory. The registry has no admin and no upgrade function. The account has no rule, and admins cannot add one, that lets tokens leave without the payee policy.
+
+A supplier whose wallet is stolen publishes `addr=none`, and payments stop once that record is proven.
+
+The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
+
+## What is real and what is not
+
+| Part | Status |
+|---|---|
+| Contracts, transactions and refusals | Real, on testnet. The refused payments were signed, sent and stopped by the account |
+| DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
+| Payment record on a real domain | **Not shown yet.** The registry that trusts the real DNS root is deployed, and still empty |
+| `.test` domains | Stand-ins, signed with test keys that are in this repository. Anyone can sign for them, so they prove nothing about real domains |
+| TESTUSD | A test token this project issues. The account works with any Stellar token |
+| Waiting period | 60 seconds here, so that a demo can show it. A company would use a day or more |
+| [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter) as the clerk | Built, but tested only with a simulated extension |
 
 ## On testnet
 
 | Contract | ID |
 |---|---|
-| Registry, demo (trusts the test root) | [`CBGBPQUD...KZL`](https://stellar.expert/explorer/testnet/contract/CBGBPQUD6XSXTFZGIEF4EFIEHX5RFSJLE5JTANK4FLO765W4ZCUIRKZL) |
-| Registry, real (trusts the DNS root key) | [`CBZPZLVJ...KZJ`](https://stellar.expert/explorer/testnet/contract/CBZPZLVJG2MCGXTZHMON3G2BH5MWJOIT4O6W4ZZCPJMQC2ANPSMXRKZJ) |
-| Payee policy, on the demo registry | [`CDJCRO5T...JQ6`](https://stellar.expert/explorer/testnet/contract/CDJCRO5TWRMJWSC5IHRL7VR2UMXJ7OUATEIDQBF75O3UYY3QSSBCUJQ6) |
-| Payee policy, on the real registry | [`CAZ3NEYX...XYV`](https://stellar.expert/explorer/testnet/contract/CAZ3NEYXNQXZ4WIECKFREUEFOK3ZHG7EMZGTIEH4BGR5UOQIV4IBUXYV) |
-| Spending limit | [`CBJFH2T4...LRZ`](https://stellar.expert/explorer/testnet/contract/CBJFH2T4ZDM2AQIAAKKTDNWVM6OTELAS57E4PNPUZJGUWDJHV7WBQLRZ) |
-| Probe | [`CDTFCLRH...4VV`](https://stellar.expert/explorer/testnet/contract/CDTFCLRHKWU3PILV3ATDNWRI3JFN4M5PYTVYM5IXAHQGIC3YV566F4VV) |
+| Registry, demo (trusts the test root) | [`CCA5YYIU...PZS`](https://stellar.expert/explorer/testnet/contract/CCA5YYIUIHNPLPQ5SBECOXQAFPPOSFOIO5UH7U6NIF5YOSU6HPFWCPZS) |
+| Registry, real (trusts the DNS root key) | [`CCA2HKOQ...PP4`](https://stellar.expert/explorer/testnet/contract/CCA2HKOQU4JNJCBNWUHVCXTYOCKGLKDE3MCNEMYBDESF66UNYZIS2PP4) |
+| Payee policy, on the demo registry | [`CCDAJSBI...4WY`](https://stellar.expert/explorer/testnet/contract/CCDAJSBIR72AYCDTLOECAZA56Z3Z6XCRZUGB3W7DQ6XKX4RIMF6DL4WY) |
+| Payee policy, on the real registry | [`CDFBCNXJ...N4K`](https://stellar.expert/explorer/testnet/contract/CDFBCNXJMDOENZV7KYYGJVYNFEYLDRYPK6BOB3K6K3SP3BK6REZRUN4K) |
+| Spending limit | [`CCKENBXI...MUR`](https://stellar.expert/explorer/testnet/contract/CCKENBXITP7ARBECKZ5KELPHHXTPGNWQSOQWK5AYY36T4G35JB4C6MUR) |
+| Probe | [`CBSTNVYW...MNA`](https://stellar.expert/explorer/testnet/contract/CBSTNVYWXISPOYPSSXGC3M5GETQ63A4JDJCQICTBM4NLKTIFZUXKKMNA) |
 
-Both registries run the same Wasm. Only the root key given at deployment differs, and it cannot be changed later. The payee policies here wait 60 seconds before a new address can be paid, so that a demo can show it. A company would use a day or more.
+Both registries run the same Wasm. Only the root key given at deployment differs, and it cannot be changed later.
 
-### A supplier changes wallets
-
-One run of `make demo`, with test domains, in order:
+One run of `make demo`, in order:
 
 | Step | Result | Transaction |
 |---|---|---|
-| The admin approves acme-7f9c.test | Approved | [`028c8b81`](https://stellar.expert/explorer/testnet/tx/028c8b81ce36c52cb15f523e6cfa0bd70962ea90cb69d9d59105f99c30c9ccff) |
-| The supplier's address is proven | Proven | [`2765dd7d`](https://stellar.expert/explorer/testnet/tx/2765dd7d165957d7a71567c25b26a7761f7041f34fc8a1130197ae1b128c05b0) |
-| Anyone may tell the account about it | Linked | [`4858cf80`](https://stellar.expert/explorer/testnet/tx/4858cf80f72e8514ec222edd3c93fd378dc17b85e4f5207b05d642ac2ff2c5a7) |
-| The clerk pays the supplier | Paid 100 TESTUSD | [`95a4a4f6`](https://stellar.expert/explorer/testnet/tx/95a4a4f64fda654a679932df28179b6ed788081972f1a0379c5e8e82d3d48a12) |
-| "We have a new wallet", says an email | Refused: UnknownRecipient | [`119099f0`](https://stellar.expert/explorer/testnet/tx/119099f068875b00c12c58c1e53a3fd21231ed1f4460c7b698a69952fb212f8f) |
-| The thief proves an address for acrne-7f9c.test | Proven | [`c06206b5`](https://stellar.expert/explorer/testnet/tx/c06206b52280487845d7b03413ab1a7005b9b86c1ebb0883b97386b652eb8373) |
-| It is a real proof, for a domain nobody approved | Refused: UnknownRecipient | [`76e5f901`](https://stellar.expert/explorer/testnet/tx/76e5f9015f1eba9bfffcfff32fa9056eb768ed32c1e5d881b24d76eef06542d6) |
-| The supplier really changes wallets | Proven | [`a9ffb450`](https://stellar.expert/explorer/testnet/tx/a9ffb45086c3ac7499f83d7f5ab5057ec80dd78c19edfcf569e5a1dbb90ed978) |
-| The old address stops at once | Refused: AddressChanged | [`c383239f`](https://stellar.expert/explorer/testnet/tx/c383239fe50a8006e92a99dccf88dd88832257a3dc4f8cbc4b09a6bcd531eeaf) |
-| Anyone may tell the account about the new one | Linked | [`aa03821a`](https://stellar.expert/explorer/testnet/tx/aa03821a3354baf772745790d168140144b80776ca8536469174d500888e490e) |
-| The new address has to wait | Refused: TooEarly | [`c7d1fec2`](https://stellar.expert/explorer/testnet/tx/c7d1fec2121e2e82787a6fdb3220612db2817039df7b3fef0f95b2076c846937) |
-| The clerk pays the new address | Paid 100 TESTUSD | [`8a3971d0`](https://stellar.expert/explorer/testnet/tx/8a3971d0dcf4cb383190ce5160074adf58f1d3c02ea2c3658f5d824879e851a3) |
-| The supplier stops all payments | Proven | [`f4765fd2`](https://stellar.expert/explorer/testnet/tx/f4765fd20ab8ae303b67a08d58add240de4b1165c90362d72c9da697a0c79dcb) |
-| Nothing can be paid until a new address is proven | Refused: NoCurrentAddress | [`51675043`](https://stellar.expert/explorer/testnet/tx/5167504339c3c49c683494b5ec3d036dc493edff2a3ad33bd4957a9cc2e99753) |
+| The admin approves acme-0bd6.test | Approved | [`7214559e`](https://stellar.expert/explorer/testnet/tx/7214559e8c956e40f098d8014c78998a7aaf20a17c9d641fbffc7d4b3d443d50) |
+| The supplier's address is proven | Proven | [`3b7496ec`](https://stellar.expert/explorer/testnet/tx/3b7496ec14b990a443e0883335dbe27132d6b30d7f207270d7c70462f401b554) |
+| Anyone may tell the account about it | Linked | [`578230e0`](https://stellar.expert/explorer/testnet/tx/578230e0f916cce707c6ff70b8a64948799c491f910a014154f7a7c8a8c8e185) |
+| The clerk pays the supplier | Paid 100 TESTUSD | [`97133280`](https://stellar.expert/explorer/testnet/tx/97133280aa5f55d8a71cb8bd1f94d096c5a56c574267daa830c76153ab0755fe) |
+| "We have a new wallet", says an email | Refused: UnknownRecipient | [`a970c204`](https://stellar.expert/explorer/testnet/tx/a970c2043102b2945c6add088879b536e59735f560fbeb5982f899eac8ddfffa) |
+| The thief proves an address for acrne-0bd6.test | Proven | [`3ad43705`](https://stellar.expert/explorer/testnet/tx/3ad43705b079f09bfcc8330223bfaf8891a3cec30f1095e276f87ceaa82520f9) |
+| It is a real proof, for a domain nobody approved | Refused: UnknownRecipient | [`df90f1ad`](https://stellar.expert/explorer/testnet/tx/df90f1ad56c348d00aa8a7d6f9416b2b822bd323653058a604bbaa7fa974448d) |
+| The supplier really changes wallets | Proven | [`8d6f7229`](https://stellar.expert/explorer/testnet/tx/8d6f7229f99199c7aa8893e92492a5c617e47ed51f30562896df3ee37b1f240b) |
+| The old address stops at once | Refused: AddressChanged | [`587b4ce3`](https://stellar.expert/explorer/testnet/tx/587b4ce3c94583e60aa379ee24e117b3801dc96550594ae91a8167188c78e4ce) |
+| Anyone may tell the account about the new one | Linked | [`31af0414`](https://stellar.expert/explorer/testnet/tx/31af0414d9e860a0e575966d846a3a52074f4e73017ae8fe9bc546ba456ff256) |
+| The new address has to wait | Refused: TooEarly | [`5e8d13fe`](https://stellar.expert/explorer/testnet/tx/5e8d13fe0fc2d86e4b1db61d3923a1602d0c2afa8d9a88151ffaf6d2ca473905) |
+| The clerk pays the new address | Paid 100 TESTUSD | [`148f39f1`](https://stellar.expert/explorer/testnet/tx/148f39f1661567ff8606f58cdc7fce5204ccdc16b19703315151484d78b4fa63) |
+| The supplier stops all payments | Proven | [`82265ae9`](https://stellar.expert/explorer/testnet/tx/82265ae9ed36262bfb28d5e5374e6bb5ec2f070961b0b000dfc37929b689f1f4) |
+| Nothing can be paid until a new address is proven | Refused: NoCurrentAddress | [`456332db`](https://stellar.expert/explorer/testnet/tx/456332dba70543bd65273283593ceb0403693fad4d0ffaf880990a2cd95a148a) |
 
-The refused payments are real transactions too. The clerk signed each one, and the account's check stopped it.
-
-### Proofs
+Other transactions:
 
 | What happened | Transaction |
 |---|---|
-| Test domain `acme.test` proven | [`f9f86c80`](https://stellar.expert/explorer/testnet/tx/f9f86c80d80ad7d27b9d808152f6500c36d058f82765ef3aa4b5e5f5ea57b3e6) |
-| Its address changed by a newer record | [`4859f793`](https://stellar.expert/explorer/testnet/tx/4859f7933cac23fe19147d69fef5eb41954274057d644cecbbd79ece0df5bb11) |
-| Live `cloudflare.com` keys checked from the DNS root | [`7d2db90b`](https://stellar.expert/explorer/testnet/tx/7d2db90b08c2bb878357b1e97dc832616f9adc9dae8289ac759a44a95f6d2d81) |
-| Live `nic.online` keys checked from the DNS root | [`3855dffc`](https://stellar.expert/explorer/testnet/tx/3855dffc2eec32b670e93a5b799ac8218733a3ac2bfcbafca6c244518cff403c) |
+| Test domain `acme.test` proven | [`d6cc42ec`](https://stellar.expert/explorer/testnet/tx/d6cc42ecbe76668a1f2f6d0e8cff145bda2cf75ef50a5145984885e3f8ec7144) |
+| Its address changed by a newer record | [`40809f5d`](https://stellar.expert/explorer/testnet/tx/40809f5d4f54502c14025bd10e58047767a40fdeff36d072cb93fd470ed8e52d) |
+| Payment to a supplier's smart wallet, a `C...` address | [`a93ff3d3`](https://stellar.expert/explorer/testnet/tx/a93ff3d31599efb8ee367b2bb547c91b7c66c14299a81fb6bc28a1af74d4eca7) |
+| Live `cloudflare.com` keys checked from the DNS root | [`def85217`](https://stellar.expert/explorer/testnet/tx/def852175b46ec0aa5e02eccba1c2c4cfad86930f9b5b4d255c434dd33a6682c) |
+| Live `nic.online` keys checked from the DNS root | [`690408e3`](https://stellar.expert/explorer/testnet/tx/690408e3db4f3b4b909b584a59c4bee357a14579a28f810e38253a547815d83f) |
 
-**What this does not show yet:** no real domain has published a payment record, so the real registry is still empty. `acme.test` is signed with test keys that are in this repository. Anyone can sign for the demo registry, so it proves nothing about real domains.
+## Pay your own domain
 
-## Try it
-
-Needs Rust 1.91 or later, Node 22.18 or later and `make`. Building and testing the contracts also needs the `wasm32v1-none` target, Stellar CLI 30 and `jq`.
+Turn on DNSSEC at your DNS provider, add the record from step 1, and run:
 
 ```sh
-make web                            # the app, at http://localhost:5173
-make demo                           # payments on testnet, about four minutes, no wallet needed
-make test                           # includes a real .com chain recorded on 2026-12-22
-make fuzz                           # a longer random-input run, about a minute
-make budget                         # measures one proof in the built contract
-scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
+make demo-live DOMAIN=example.com
 ```
 
-No public domain has a `_stellar-pay` record yet, so the recorded and live tests end at the domain's `_dmarc` TXT record instead. The setting that allows this is compiled only into tests.
+It reads the record from live DNS, proves it on the real registry and pays it 100 test XLM. The app does the same: choose "Try it with a real domain you own". `npm start -w prover -- example.com` only fetches the proof and prints it.
 
-In the app, the button "Open a test company" creates everything it needs. You can also let a [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter) play the clerk: it signs one normal transaction per payment. Type any real domain to see whether it signs its DNS and has published an address. To pay a domain of your own, choose the real domain option on the first screen and add the DNS record it shows.
-
-To deploy your own copy to testnet and prove a test domain:
+To deploy your own copy and prove a test domain:
 
 ```sh
 rm deployments/testnet.json         # contracts listed there are kept
 scripts/deploy-testnet.sh
-cargo run -p testchain -- sign acme.test G... > chain.json # any G... address
+cargo run -p testchain -- sign acme.test G... > chain.json # any address
 scripts/submit-chain.sh demo chain.json
 ```
 
-To fetch the chain of a domain that does have the record:
+## What is here
 
-```sh
-npm start -w prover -- example.com
-```
+- `crates/dnssec`: `no_std` Rust library that checks a DNSSEC chain from the root key to a domain's payment record. It has no dependencies; the caller supplies SHA-256 and P-256.
+- `contracts/registry`: checks a proof and stores the domain's address.
+- `contracts/payee-policy`: a policy for OpenZeppelin smart accounts that allows only transfers to proven addresses of approved domains.
+- `contracts/account`: the company's account, an OpenZeppelin smart account.
+- `contracts/spending-limit`: OpenZeppelin's spending limit policy as a contract of its own.
+- `contracts/probe`: runs the same verifier on the keys of real domains. It stores nothing.
+- `contracts/common`: connects the library to Stellar's built-in SHA-256 and P-256.
+- `crates/testchain`: signs complete chains with test keys.
+- `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and puts it in signing order. It does not check signatures; the library does.
+- `client`: TypeScript code that the app and the demo share: opening an account, submitting proofs, paying.
+- `web`: the app. Its keys are created in the browser and hold only test money.
+- `demo`: the commands above. Also renews a domain's proof, which `.github/workflows/renew.yml` is set up to do every day.
+- `integration-tests`: the contracts together, as built for release.
 
 ## How it is tested
 
@@ -110,12 +157,19 @@ npm start -w prover -- example.com
 
 ## Limits
 
+- The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
 - A hacked DNS account at the supplier is delayed by the waiting period, not stopped. The same goes for stolen admin keys at the company, which can approve a domain of the thief's own.
 - The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one. Until then, the old address can still be paid while its old signature is valid.
+- It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
 - The DNS root and the operators of top-level domains are trusted.
 - Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
 - Only P-256 (algorithm 13) and RSA-2048 with exponent 65537 (algorithm 8). Domains whose top-level domain signs with a smaller RSA key are refused. On 23 December 2026 that included `.org`, `.io`, `.de` and `.xyz`; `.com`, `.net`, `.in` and `.online` work.
 
-## Credits
+## Credits and related work
 
-Test data comes from the RFCs, IANA and the ENS test suite. See [crates/dnssec/fixtures/README.md](crates/dnssec/fixtures/README.md).
+- [ENS](https://docs.ens.domains) has long checked DNSSEC inside Ethereum contracts. This is the first DNSSEC verifier we could find on Stellar. No ENS code is used here, only some of its test data.
+- The account, its rules and the spending limit come from [OpenZeppelin's Stellar contracts](https://github.com/OpenZeppelin/stellar-contracts).
+- [PayeeCheck](https://github.com/payeecheck/payeecheck) keeps a directory of verified domains and gives advice. Here there is no directory, and the account enforces the answer.
+- Other test data comes from the RFCs and IANA. See [crates/dnssec/fixtures/README.md](crates/dnssec/fixtures/README.md).
+
+[MIT licence](LICENSE).

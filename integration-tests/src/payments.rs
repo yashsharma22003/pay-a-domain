@@ -90,6 +90,41 @@ fn removed_domain_is_no_longer_paid() {
     refused(&c, &c.supplier(1), refused::TOO_EARLY);
 }
 
+// A supplier's smart wallet is a contract.
+#[test]
+fn contract_address_is_paid() {
+    let c = Company::ready_to_pay();
+    let wallet = c.admins[0].clone();
+    let address = std::format!("{}", wallet.to_string());
+    c.publish("acme.test", &address, 30 * DAY);
+    assert_eq!(c.link("acme.test").unwrap().address, wallet);
+    c.pass(WAIT);
+    c.pay(&wallet, 100).unwrap();
+    assert_eq!(c.balance(&wallet), 100);
+}
+
+// Another approved supplier publishes acme.test's address to hold up its
+// payments.
+#[test]
+fn shared_address_stays_with_the_domain_paid_sooner() {
+    let c = Company::ready_to_pay();
+    c.approve("other.test").unwrap();
+    c.prove("other.test", 1);
+    c.link("other.test").unwrap();
+    c.pay(&c.supplier(1), 100).unwrap();
+
+    // Once acme.test is gone, the address can belong to the other domain.
+    c.remove("acme.test").unwrap();
+    assert_eq!(
+        c.pay(&c.supplier(1), 100),
+        Err(refused::DOMAIN_NOT_APPROVED)
+    );
+    c.link("other.test").unwrap();
+    assert_eq!(c.pay(&c.supplier(1), 100), Err(refused::TOO_EARLY));
+    c.pass(WAIT);
+    c.pay(&c.supplier(1), 100).unwrap();
+}
+
 // Someone may have proven an address long ago. The company still gets the full
 // waiting period to notice a wrong approval.
 #[test]

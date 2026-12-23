@@ -3,6 +3,7 @@ name = "dnssec-host"
 description = "Connects the dnssec verifier to Stellar's host functions and types."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

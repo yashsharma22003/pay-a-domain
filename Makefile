@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test demo fuzz budget check
+.PHONY: build web web-build test demo demo-live fuzz budget check
 
 build:
 	stellar contract build
@@ -31,6 +31,11 @@ test: build node_modules
 # Real payments on testnet, allowed and refused. Creates its own wallets.
 demo: node_modules
 	npm start -w demo --silent
+
+# Pays a real domain that has published a payment record:
+# make demo-live DOMAIN=example.com
+demo-live: node_modules
+	npm run live -w demo --silent -- $(DOMAIN)
 
 # The random-input tests again, longer and from a new seed. To repeat a run,
 # pass the seed it printed: make fuzz SEED=123

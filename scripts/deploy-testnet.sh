@@ -19,7 +19,8 @@ stellar keys public-key "$key" >/dev/null 2>&1 ||
 
 stellar contract build --quiet
 wasm=target/wasm32v1-none/release
-tx="--source-account $key --network testnet"
+# Bids up to 0.2 test XLM for a place in a busy ledger.
+tx="--source-account $key --network testnet --inclusion-fee 2000000"
 file=deployments/testnet.json
 mkdir -p deployments
 [ -f "$file" ] || echo '{ "network": "testnet" }' >"$file"

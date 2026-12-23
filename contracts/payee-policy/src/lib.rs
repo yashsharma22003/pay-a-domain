@@ -178,10 +178,21 @@ impl PayeePolicy {
     ///
     /// Anyone may call this. It grants nothing: every payment checks the
     /// approval and the registry again.
+    ///
+    /// If two approved domains publish one address, the address stays with the
+    /// domain that can be paid sooner. Otherwise one supplier could publish
+    /// another's address and hold up its payments.
     pub fn link(env: Env, smart_account: Address, domain: String) -> Payee {
         let payee = current_payee(&env, &smart_account, &domain)
             .unwrap_or_else(|error| panic_with_error!(&env, error));
         let key = Key::Domain(smart_account.clone(), payee.address.clone());
+        let known = get(&env, &key)
+            .and_then(|other: String| current_payee(&env, &smart_account, &other).ok());
+        if known.is_some_and(|known| {
+            known.address == payee.address && known.payable_from <= payee.payable_from
+        }) {
+            return payee;
+        }
         set(&env, &key, &domain);
         Linked {
             smart_account,

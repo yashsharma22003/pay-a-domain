@@ -3,6 +3,7 @@ name = "registry"
 description = "Proves which Stellar address a domain published. Unaudited."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]

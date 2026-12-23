@@ -137,7 +137,10 @@ export class Company {
   readonly #policy: string;
   readonly #admin: Signer;
   readonly #clerk: Signer;
-  /** Lets later refusals be put on the ledger. See `sendRefused`. */
+  /**
+   * Lets later refusals be put on the ledger. See `sendRefused`. Only between
+   * G-accounts: a contract keeps its tokens in another kind of ledger entry.
+   */
   #lastAllowed: { resources: xdr.SorobanTransactionData; recipient: string } | undefined;
 
   constructor({ root, account, token, admin, clerk }: CompanyInit) {
@@ -198,13 +201,13 @@ export class Company {
     };
     try {
       const { hash, resources } = await invoke(this.#clerk, call, acting);
-      this.#lastAllowed = { resources, recipient: to };
+      if (isAccount(to)) this.#lastAllowed = { resources, recipient: to };
       return { allowed: true, hash };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
       const reason = this.#reason(error.events);
       if (reason === undefined) throw error;
-      if (this.#lastAllowed === undefined) return { allowed: false, reason };
+      if (this.#lastAllowed === undefined || !isAccount(to)) return { allowed: false, reason };
       const { hash, events } = await sendRefused(this.#clerk, call, acting, this.#lastAllowed, to);
       // The ledger has the last word on why.
       const onLedger = this.#reason(events);
@@ -224,3 +227,5 @@ export class Company {
     return { contract: this.#policy, method, args };
   }
 }
+
+const isAccount = (address: string) => address.startsWith("G");

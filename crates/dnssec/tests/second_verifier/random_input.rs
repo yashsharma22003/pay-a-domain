@@ -167,7 +167,7 @@ fn accepted_chains_mean_the_same_to_both_verifiers() {
         // No single change turns one valid address into another.
         match proof.payment {
             Payment::Account(_) => assert!(text.contains(ADDRESS), "{text}"),
-            Payment::Stopped => panic!("{text}"),
+            Payment::Contract(_) | Payment::Stopped => panic!("{text}"),
         }
     }
     println!("{accepted} of {rounds} damaged chains are still valid");

@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 5, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 5 are built. The rest is still a plan.
+Draft 6, 23 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
 
 ## 1. What we are building
 
@@ -73,7 +73,7 @@ Each rule gets at least one test that breaks it.
 7. Names must already be lowercase. Reject compression pointers, wildcards (label count mismatch) and CNAMEs.
 8. Exactly one payment string per network. Unknown fields are an error. `addr=none` is valid and means "stop paying this domain"; it takes effect at once. The format is strict:
    - `v=sp1` comes first, then one `net` and one `addr` in either order, separated by `;` with optional spaces. A trailing `;` is an error.
-   - `net` is `testnet` or `public`. `addr` is a `G...` address with a valid checksum, or `none`.
+   - `net` is `testnet` or `public`. `addr` is an account (`G...`) or a contract such as a smart wallet (`C...`), with a valid checksum, or `none`.
    - Each TXT record holds one string. Every record at the name must be a valid payment string, whichever network it is for; any other text there is an error.
 
 **Signatures**
@@ -105,7 +105,7 @@ There is no admin and no upgrade function. In version 1 a new root key means dep
 **Payee policy**, one deployment for many accounts
 - `__constructor(registry, waiting_period)`: neither can be changed later, not even by an account's admins
 - `approve_domain(account, domain)` / `remove_domain(account, domain)`: company admins only
-- `link(account, domain) -> Payee`: open to anyone; records which approved domain an address belongs to, after checking the Registry
+- `link(account, domain) -> Payee`: open to anyone; records which approved domain an address belongs to, after checking the Registry. If two approved domains publish the same address, it stays with the one that can be paid sooner
 - `payee(account, domain) -> Option<Payee>`: the address, until when it is valid, and from when it can be paid
 - `enforce(...)`: called by the smart account on each payment
 
@@ -142,6 +142,7 @@ The constructor creates exactly three rules. Whoever signs must name the rule th
 | Tampered record or forged RSA signature | Refused by the Registry |
 | Expired proof, or an old one replayed after a newer one was proven | Refused by the Registry |
 | Skipping the app and calling the token directly | Refused by the policy |
+| An approved supplier publishes another supplier's address, to hold up its payments | No effect: the address stays with the domain that can be paid sooner |
 | Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
 | Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
@@ -218,13 +219,13 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 **When the domain arrives**
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
 2. Use the `payee-policy` tied to the real registry. It is already deployed; the demo policy keeps using the demo registry.
-3. Run `make demo-live DOMAIN=...`. It fetches the chain and proves it on the real registry.
+3. Run `make demo-live DOMAIN=...`. It fetches the chain, proves it on the real registry and pays the domain.
 4. Put the domain and the transaction hash in the README, and point the daily job at the domain.
 
 ## 11. Making it easy to judge
 
 - `make demo` runs with no wallet and no domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
-- `make demo-live DOMAIN=...` proves any supported domain that has the record.
+- `make demo-live DOMAIN=...` proves and pays any supported domain that has the record.
 - Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job re-proves the demo domain daily through the judging period. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
 - README says the code is unaudited and testnet only.

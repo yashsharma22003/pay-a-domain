@@ -2,7 +2,7 @@
 //!
 //! Three fields separated by `;`, with optional spaces around each. `v` comes
 //! first; `net` and `addr` each appear once, in either order. `addr` is a
-//! Stellar `G...` account or `none`.
+//! Stellar `G...` account, a `C...` contract such as a smart wallet, or `none`.
 use crate::{record::single_txt_string, Error, RrSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +15,8 @@ pub enum Network {
 pub enum Payment {
     /// Ed25519 public key of the account to pay.
     Account([u8; 32]),
+    /// ID of the contract to pay.
+    Contract([u8; 32]),
     /// `addr=none`: stop paying this domain.
     Stopped,
 }
@@ -57,7 +59,7 @@ pub fn parse(text: &[u8]) -> Result<(Network, Payment), Error> {
         } else if let Some(value) = field.strip_prefix(b"addr=") {
             let value = match value {
                 b"none" => Payment::Stopped,
-                _ => Payment::Account(decode_account(value)?),
+                _ => decode_address(value)?,
             };
             payment.replace(value).is_some()
         } else {
@@ -80,9 +82,11 @@ fn trim_spaces(mut field: &[u8]) -> &[u8] {
     field
 }
 
-/// Decodes a `G...` address (SEP-23): base32 of version byte, key, checksum.
-fn decode_account(text: &[u8]) -> Result<[u8; 32], Error> {
+/// Decodes a `G...` or `C...` address (SEP-23): base32 of a version byte, 32
+/// bytes and a checksum.
+fn decode_address(text: &[u8]) -> Result<Payment, Error> {
     const VERSION_ACCOUNT: u8 = 6 << 3;
+    const VERSION_CONTRACT: u8 = 2 << 3;
     // 56 characters of 5 bits are exactly 35 bytes, so no bits are left over.
     let text: &[u8; 56] = text.try_into().map_err(|_| Error::InvalidAddress)?;
     let mut raw = [0u8; 35];
@@ -99,12 +103,16 @@ fn decode_account(text: &[u8]) -> Result<[u8; 32], Error> {
         bytes.copy_from_slice(&group.to_be_bytes()[3..]);
     }
     let (body, checksum) = raw.split_at(33);
-    if body[0] != VERSION_ACCOUNT || checksum != crc16_xmodem(body).to_le_bytes() {
+    if checksum != crc16_xmodem(body).to_le_bytes() {
         return Err(Error::InvalidAddress);
     }
-    let mut key = [0; 32];
-    key.copy_from_slice(&body[1..]);
-    Ok(key)
+    let mut id = [0; 32];
+    id.copy_from_slice(&body[1..]);
+    match body[0] {
+        VERSION_ACCOUNT => Ok(Payment::Account(id)),
+        VERSION_CONTRACT => Ok(Payment::Contract(id)),
+        _ => Err(Error::InvalidAddress),
+    }
 }
 
 fn crc16_xmodem(bytes: &[u8]) -> u16 {

@@ -79,8 +79,8 @@ enum Key {
 #[contracttype]
 #[derive(Clone)]
 struct Latest {
-    /// Ed25519 key of the account, or `None` for `addr=none`.
-    account: Option<BytesN<32>>,
+    /// `None` for `addr=none`.
+    address: Option<Address>,
     expires_at: u64,
     since: u64,
     signed_at: u64,
@@ -88,18 +88,13 @@ struct Latest {
 
 impl Latest {
     fn payment(&self) -> Payment {
-        match &self.account {
-            Some(key) => Payment::Account(key.to_array()),
-            None => Payment::Stopped,
+        let Some(address) = &self.address else {
+            return Payment::Stopped;
+        };
+        match address.to_payload().expect("made from a payload") {
+            AddressPayload::AccountIdPublicKeyEd25519(key) => Payment::Account(key.to_array()),
+            AddressPayload::ContractIdHash(id) => Payment::Contract(id.to_array()),
         }
-    }
-
-    fn address(&self, env: &Env) -> Option<Address> {
-        let key = self.account.clone()?;
-        Some(Address::from_payload(
-            env,
-            AddressPayload::AccountIdPublicKeyEd25519(key),
-        ))
     }
 
     fn binding(&self, env: &Env) -> Option<Binding> {
@@ -107,7 +102,7 @@ impl Latest {
             return None;
         }
         Some(Binding {
-            address: self.address(env)?,
+            address: self.address.clone()?,
             expires_at: self.expires_at,
             since: self.since,
             signed_at: self.signed_at,
@@ -116,18 +111,21 @@ impl Latest {
 
     /// The record to keep once `proof` is accepted.
     fn after(env: &Env, current: Option<Self>, proof: &Proof) -> Result<Self, dnssec::Error> {
+        let id = |bytes| BytesN::from_array(env, bytes);
+        let payload = match &proof.payment {
+            Payment::Account(key) => Some(AddressPayload::AccountIdPublicKeyEd25519(id(key))),
+            Payment::Contract(hash) => Some(AddressPayload::ContractIdHash(id(hash))),
+            Payment::Stopped => None,
+        };
         let mut new = Self {
-            account: match proof.payment {
-                Payment::Account(key) => Some(BytesN::from_array(env, &key)),
-                Payment::Stopped => None,
-            },
+            address: payload.map(|payload| Address::from_payload(env, payload)),
             expires_at: proof.expires_at,
             since: env.ledger().timestamp(),
             signed_at: proof.signed_at,
         };
         if let Some(current) = current {
             dnssec::check_replacement(current.signed_at, &current.payment(), proof)?;
-            if current.account == new.account {
+            if current.address == new.address {
                 new.since = current.since;
                 // Anyone may submit a proof, so one that expires sooner must
                 // not cut short what an earlier proof established.
@@ -181,7 +179,7 @@ impl Registry {
         env.storage().instance().extend_ttl(RENEW_BELOW, RENEW_TO);
         Proven {
             domain,
-            address: latest.address(&env),
+            address: latest.address.clone(),
             expires_at: latest.expires_at,
             since: latest.since,
             signed_at: latest.signed_at,

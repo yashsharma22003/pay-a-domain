@@ -2,7 +2,6 @@
 import {
   Account,
   Address,
-  BASE_FEE,
   Keypair,
   Networks,
   Operation,
@@ -21,6 +20,12 @@ const server = new rpc.Server("https://soroban-testnet.stellar.org");
 /** About five minutes. */
 const APPROVAL_LEDGERS = 60;
 const TIMEOUT_SECONDS = 60;
+/**
+ * The most to pay for a place in a ledger: 0.2 test XLM, in stroops. The
+ * network charges only what it takes to get in, but at the minimum bid a
+ * transaction can expire unseen when testnet is busy.
+ */
+const FEE_BID = "2000000";
 
 export interface Call {
   contract: string;
@@ -163,7 +168,7 @@ export async function sendRefused(
       ...nonces,
     ])
     .build();
-  const fee = BigInt(BASE_FEE) + resources.resourceFee;
+  const fee = BigInt(FEE_BID) + resources.resourceFee;
   const tx = await builder(source.address, [approved], fee.toString());
   const done = await finish(await source.sign(tx.setSorobanData(resources).build()));
   if (done.status !== rpc.Api.GetTransactionStatus.FAILED) {
@@ -175,7 +180,7 @@ export async function sendRefused(
 const operationFor = ({ contract, method, args }: Call) =>
   Operation.invokeContractFunction({ contract, function: method, args });
 
-function builderFor(account: Account, operations: xdr.Operation[], fee = BASE_FEE) {
+function builderFor(account: Account, operations: xdr.Operation[], fee = FEE_BID) {
   const tx = new TransactionBuilder(account, { fee, networkPassphrase: NETWORK });
   for (const operation of operations) tx.addOperation(operation);
   return tx.setTimeout(TIMEOUT_SECONDS);

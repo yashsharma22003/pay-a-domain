@@ -3,6 +3,7 @@ name = "spending-limit"
 description = "OpenZeppelin's spending limit policy as a contract."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]

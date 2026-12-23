@@ -4,11 +4,9 @@
  * included. Takes about four minutes.
  */
 import { randomBytes } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
 import {
   Company,
-  deployment,
   fund,
   issue,
   keySigner,
@@ -18,6 +16,7 @@ import {
   sendClassic,
   UNIT,
 } from "client";
+import { report, wait } from "./progress.ts";
 import { signTestChain } from "./testchain.ts";
 
 const AMOUNT = 100n * UNIT;
@@ -26,11 +25,6 @@ const AMOUNT = 100n * UNIT;
 const run = randomBytes(2).toString("hex");
 const domain = `acme-${run}.test`;
 const lookalike = `acrne-${run}.test`;
-
-function report(step: string, outcome: string, hash: string) {
-  const url = `https://stellar.expert/explorer/testnet/tx/${hash}`;
-  console.log(`${outcome.padEnd(26)} ${step}\n${" ".repeat(27)}${url}`);
-}
 
 console.log("Creating wallets, a test dollar and the company's account...");
 const newKey = () => Keypair.random();
@@ -93,10 +87,4 @@ async function pay(to: Keypair, step: string) {
   const payment = await company.pay(to.publicKey(), AMOUNT);
   const outcome = payment.allowed ? "Paid 100 TESTUSD" : `Refused: ${payment.reason}`;
   report(step, outcome, payment.hash ?? "not sent");
-}
-
-async function wait() {
-  const seconds = Number(deployment.waitingPeriod);
-  console.log(`Waiting ${seconds} seconds, the time to notice a mistake...`);
-  await sleep((seconds + 10) * 1000);
 }

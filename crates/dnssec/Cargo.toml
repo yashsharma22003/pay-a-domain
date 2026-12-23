@@ -3,6 +3,7 @@ name = "dnssec"
 description = "DNSSEC chain verifier for Stellar contracts. Unaudited."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 # No runtime dependencies: hashing and P-256 are supplied by the caller.

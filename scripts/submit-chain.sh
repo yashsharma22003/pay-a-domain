@@ -14,4 +14,4 @@ chain=$(jq -c "[.sets[:$steps][] | {data, signature}]" "$file")
 # --send=yes: checking a chain on the probe changes nothing, and would
 # otherwise only be simulated.
 stellar contract invoke --id "$id" --source-account "${STELLAR_KEY:-pay-a-domain}" \
-  --network testnet --send=yes -- "$method" --chain "$chain"
+  --network testnet --inclusion-fee 2000000 --send=yes -- "$method" --chain "$chain"

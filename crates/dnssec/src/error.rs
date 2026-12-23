@@ -85,7 +85,7 @@ pub enum Error {
     InvalidPayment = 60,
     UnknownField = 61,
     UnknownNetwork = 62,
-    /// Not a valid `G...` address or `none`.
+    /// Not a valid `G...` or `C...` address, or `none`.
     InvalidAddress = 63,
     /// Two payment strings for one network.
     DuplicatePayment = 64,

@@ -7,6 +7,8 @@ use std::format;
 
 /// The example address in SEP-23, and the key it encodes.
 pub const ADDRESS: &str = "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ";
+/// The same 32 bytes as a contract ID.
+const CONTRACT: &str = "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA";
 const KEY: &str = "3f0c34bf93ad0d9971d04ccc90f705511c838aad9734a4a2fb0d7a03fc7fe89a";
 
 pub fn key() -> [u8; 32] {
@@ -26,6 +28,10 @@ fn valid_strings() {
             (Network::Public, account),
         ),
         (
+            format!("v=sp1; net=testnet; addr={CONTRACT}"),
+            (Network::Testnet, Payment::Contract(key())),
+        ),
+        (
             "v=sp1; net=testnet; addr=none".into(),
             (Network::Testnet, Payment::Stopped),
         ),
@@ -38,7 +44,8 @@ fn valid_strings() {
 #[test]
 fn invalid_strings() {
     let changed = ADDRESS.replace("GA7Q", "GA7R");
-    let contract = "CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE";
+    // A valid address of a kind that cannot be paid: a pre-authorized transaction.
+    let other_kind = "TA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUPUI";
     let cases: [(std::string::String, Error); 16] = [
         ("".into(), InvalidPayment),
         ("v=sp2; net=testnet; addr=none".into(), InvalidPayment),
@@ -64,7 +71,7 @@ fn invalid_strings() {
             InvalidAddress,
         ),
         (
-            format!("v=sp1; net=testnet; addr={contract}"),
+            format!("v=sp1; net=testnet; addr={other_kind}"),
             InvalidAddress,
         ),
         (

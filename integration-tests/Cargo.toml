@@ -3,6 +3,7 @@ name = "integration-tests"
 description = "Runs all contracts together, with real proofs and real authorization."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]
