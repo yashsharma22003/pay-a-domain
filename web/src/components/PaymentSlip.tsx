@@ -141,8 +141,8 @@ function Status({
       </p>
     );
   }
+  const known = lookalikeOf(domain, session.root === "demo" ? [session.supplier] : []);
   if (onStellar === "DomainNotApproved") {
-    const known = lookalikeOf(domain, session.root === "demo" ? [session.supplier] : []);
     return (
       <>
         <p>
@@ -160,11 +160,18 @@ function Status({
       </>
     );
   }
+  // Approving a lookalike does not make it the supplier, so the warning stays.
+  const warning = known && (
+    <p>
+      <strong>Warning: this is not {known}. Your company approved this lookalike.</strong>
+    </p>
+  );
   const published = lookup.status === "published" ? lookup.address : undefined;
   const proven = typeof onStellar === "object" ? onStellar.address : undefined;
   if (published !== proven) {
     return (
       <>
+        {warning}
         <p>
           {published === undefined
             ? `${domain} asks not to be paid for now.`
@@ -175,17 +182,25 @@ function Status({
     );
   }
   if (typeof onStellar !== "object") {
-    return <p>{domain} has stopped all payments. It has to publish a new address first.</p>;
+    return (
+      <>
+        {warning}
+        <p>{domain} has stopped all payments. It has to publish a new address first.</p>
+      </>
+    );
   }
   const waiting = onStellar.payableFrom.getTime() + LEDGER_LAG_MS - now;
   return (
-    <p>
-      The domain’s own signatures prove this address:{" "}
-      <span className="address">{short(onStellar.address)}</span>
-      <br />
-      {waiting > 0
-        ? `It is new, so the account waits another ${Math.ceil(waiting / 1000)} seconds before paying it.`
-        : "The account will pay it."}
-    </p>
+    <>
+      {warning}
+      <p>
+        The domain’s own signatures prove this address:{" "}
+        <span className="address">{short(onStellar.address)}</span>
+        <br />
+        {waiting > 0
+          ? `It is new, so the account waits another ${Math.ceil(waiting / 1000)} seconds before paying it.`
+          : "The account will pay it."}
+      </p>
+    </>
   );
 }
