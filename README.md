@@ -2,7 +2,7 @@
 
 Pay a domain, not an address. A Stellar contract finds the address a domain published in its own DNS, checks the domain's DNSSEC signatures on-chain, and a company's smart account refuses to pay anything else.
 
-**Status: milestone 2 of 7.** The registry contract checks a full proof on Stellar testnet and stores the address. The smart account policy and the app are not built yet, so nothing blocks a payment so far. Built for Stellar Hacks: Full Orbit (December 2026). Unaudited.
+**Status: milestone 3 of 7.** The registry contract checks a full proof on Stellar testnet and stores the address. The smart account policy and the app are not built yet, so nothing blocks a payment so far. Built for Stellar Hacks: Full Orbit (December 2026). Unaudited.
 
 The design is in [docs/spec.md](docs/spec.md).
 
@@ -40,6 +40,7 @@ Needs Rust 1.91 or later with the `wasm32v1-none` target, Node 22.18 or later, S
 
 ```sh
 make test                           # includes a real .com chain recorded on 2026-12-22
+make fuzz                           # a longer random-input run, about a minute
 make budget                         # measures one proof in the built contract
 scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
 ```
@@ -61,10 +62,16 @@ npm run build --prefix prover
 node prover/dist/cli.js example.com
 ```
 
+## How it is tested
+
+- Each rule in section 5 of the spec has tests that break it and check the reason for refusal.
+- Real chains for 51 signed domains, recorded from DNS, are checked by this library and by a second verifier built on [hickory-proto](https://crates.io/crates/hickory-proto). Both accept the same 34. The other 17 are signed with an RSA key too small for this library, and it refuses all of them.
+- Random damage: the parser must account for every byte it accepts, no change survives without the keys, and any damaged chain that is still accepted must mean the same thing to the second verifier.
+
 ## Limits
 
 - Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
-- Only P-256 (algorithm 13) and RSA-2048 with exponent 65537 (algorithm 8). Many RSA-signed domains use a smaller zone key and are refused.
+- Only P-256 (algorithm 13) and RSA-2048 with exponent 65537 (algorithm 8). Domains whose top-level domain signs with a smaller RSA key are refused. On 23 December 2026 that included `.org`, `.io`, `.de` and `.xyz`; `.com`, `.net`, `.in` and `.online` work.
 
 ## Credits
 

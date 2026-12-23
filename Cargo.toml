@@ -25,3 +25,7 @@ lto = true
 # Test-only crypto crates are far too slow without optimisation.
 [profile.dev.package."*"]
 opt-level = 3
+
+# Speeds up the random-input tests. Overflow checks stay on.
+[profile.dev.package.dnssec]
+opt-level = 3

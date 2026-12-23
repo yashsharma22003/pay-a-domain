@@ -51,19 +51,31 @@ pub fn anchor() -> dnssec::Anchor {
 /// If `zone` is not two labels, or a name or text is too long for DNS.
 pub fn sign(request: &Request) -> Vec<SignedSet> {
     let zone = request.zone.as_str();
-    let (_, tld) = zone.split_once('.').expect("zone below a TLD");
-    assert!(!tld.contains('.'), "zone directly below a TLD");
-
-    let [root_ksk, root_zsk] = [KSK, ZSK].map(Key::root);
-    let [tld_ksk, tld_zsk] = [KSK, ZSK].map(|flags| Key::p256(flags, tld));
-    let [zone_ksk, zone_zsk] = [KSK, ZSK].map(|flags| Key::p256(flags, zone));
+    let tld = tld_of(zone);
+    let keys = signers(zone);
+    let [root_ksk, root_zsk, tld_ksk, tld_zsk, zone_ksk, zone_zsk] = &keys;
 
     // The real root publishes four or so 2048-bit keys during a rollover.
     let mut root_keys = vec![root_ksk.data(), root_zsk.data()];
     root_keys.extend([unused_root_key(KSK), unused_root_key(ZSK)]);
+    let payment_name = format!("_stellar-pay.{zone}");
     let payment = character_string(&request.payment);
 
-    let set = |name: &str, rtype, records, signer: &str, key: &Key| {
+    let steps = [
+        ("", TYPE_DNSKEY, "", root_keys),
+        (tld, TYPE_DS, "", vec![tld_ksk.ds(tld)]),
+        (tld, TYPE_DNSKEY, tld, vec![tld_ksk.data(), tld_zsk.data()]),
+        (zone, TYPE_DS, tld, vec![zone_ksk.ds(zone)]),
+        (
+            zone,
+            TYPE_DNSKEY,
+            zone,
+            vec![zone_ksk.data(), zone_zsk.data()],
+        ),
+        (&payment_name, TYPE_TXT, zone, vec![payment]),
+    ];
+    let sets = steps.into_iter().zip(&keys);
+    sets.map(|((name, rtype, signer, records), key)| {
         let data = signing_input(request, name, rtype, records, signer, key);
         SignedSet {
             name: name.into(),
@@ -71,33 +83,33 @@ pub fn sign(request: &Request) -> Vec<SignedSet> {
             signature: key.sign(&data),
             data,
         }
-    };
-    vec![
-        set("", TYPE_DNSKEY, root_keys, "", &root_ksk),
-        set(tld, TYPE_DS, vec![tld_ksk.ds(tld)], "", &root_zsk),
-        set(
-            tld,
-            TYPE_DNSKEY,
-            vec![tld_ksk.data(), tld_zsk.data()],
-            tld,
-            &tld_ksk,
-        ),
-        set(zone, TYPE_DS, vec![zone_ksk.ds(zone)], tld, &tld_zsk),
-        set(
-            zone,
-            TYPE_DNSKEY,
-            vec![zone_ksk.data(), zone_zsk.data()],
-            zone,
-            &zone_ksk,
-        ),
-        set(
-            &format!("_stellar-pay.{zone}"),
-            TYPE_TXT,
-            vec![payment],
-            zone,
-            &zone_zsk,
-        ),
+    })
+    .collect()
+}
+
+/// Signs any bytes with the key that signs step `step` (0 to 5) for `zone`.
+/// Tests use it to give damaged data a valid signature.
+pub fn sign_as_step(zone: &str, step: usize, data: &[u8]) -> Vec<u8> {
+    signers(zone)[step].sign(data)
+}
+
+/// The key that signs each step.
+fn signers(zone: &str) -> [Key; 6] {
+    let tld = tld_of(zone);
+    [
+        Key::root(KSK),
+        Key::root(ZSK),
+        Key::p256(KSK, tld),
+        Key::p256(ZSK, tld),
+        Key::p256(KSK, zone),
+        Key::p256(ZSK, zone),
     ]
+}
+
+fn tld_of(zone: &str) -> &str {
+    let (_, tld) = zone.split_once('.').expect("zone below a TLD");
+    assert!(!tld.contains('.'), "zone directly below a TLD");
+    tld
 }
 
 /// RRSIG header and records in signing order (RFC 4034 sections 3.1.8.1, 6).

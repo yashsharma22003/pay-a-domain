@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 and 2 are built. The rest is still a plan.
+Draft 3, 23 Dec 2026. For Stellar Hacks: Full Orbit. Milestones 1 to 3 are built. The rest is still a plan.
 
 ## 1. What we are building
 
@@ -143,6 +143,8 @@ The last four go in the README as stated limits.
 | Real chains on testnet | `probe` accepted the live chains of `cloudflare.com` and `nic.online` on 23 Dec 2026 |
 | High-S signatures | Refused by Stellar's host code, confirmed in source |
 | Policy hook | Receives the token call and can refuse it, confirmed in OpenZeppelin source |
+| Agreement with a standard library | 51 real domains: the same 34 accepted by our verifier and by one built on `hickory-proto`; the other 17 use a top-level domain with an RSA key under 2048 bits, which we refuse |
+| Random damage | 60,000 damaged chains with valid signatures: everything we accepted meant the same to the second verifier |
 
 **Not checked yet:** a `_stellar-pay` record on a real domain, and the policy running on testnet.
 

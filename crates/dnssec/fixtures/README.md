@@ -5,6 +5,9 @@
   `_dmarc.cloudflare.com` TXT record, captured by `prover` on 2026-12-22 at
   12:50:14 UTC. Tests verify it at that time; its first signature expired the
   next day.
+- `real_domains_2026-12-23.json`: chains from the root to the keys of 51 signed
+  domains, fetched from Google Public DNS on 2026-12-23. Each distinct signed
+  set is stored once, and `chains` lists the five sets for each domain.
 - `root-anchors.xml`: published by IANA at
   <https://data.iana.org/root-anchors/root-anchors.xml>, fetched 2026-12-22.
 - `ens_2019.json`: real DNSSEC record sets for `_ens.ethlab.xyz` from March 2019,
