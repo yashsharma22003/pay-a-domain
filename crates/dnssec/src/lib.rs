@@ -19,7 +19,8 @@ mod record;
 pub mod rsa;
 
 pub use chain::{
-    check_replacement, verify, Anchor, Proof, SignedSet, MAX_BINDING_SECONDS, ROOT_KSK_2024,
+    check_replacement, verify, verify_zone_keys, Anchor, Proof, ProvenZone, SignedSet,
+    MAX_BINDING_SECONDS, ROOT_KSK_2024,
 };
 pub use crypto::Crypto;
 pub use error::Error;

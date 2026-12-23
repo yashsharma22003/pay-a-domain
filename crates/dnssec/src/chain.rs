@@ -79,6 +79,30 @@ pub fn verify<'a>(
     })
 }
 
+/// A zone whose keys are proven, without any payment record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProvenZone<'a> {
+    pub name: Name<'a>,
+    /// Earliest signature expiry in the chain.
+    pub expires_at: u64,
+}
+
+/// Checks only the first five steps of a chain, from the root keys to the
+/// zone's own keys. It says nothing about whom to pay.
+pub fn verify_zone_keys<'a>(
+    crypto: &impl Crypto,
+    anchors: &[Anchor],
+    chain: &[SignedSet<'a>],
+    now: u64,
+) -> Result<ProvenZone<'a>, Error> {
+    let steps = chain.try_into().map_err(|_| Error::WrongStepCount)?;
+    let zone = verify_zone(crypto, anchors, steps, now)?;
+    Ok(ProvenZone {
+        name: zone.name,
+        expires_at: u64::from(zone.expires_at),
+    })
+}
+
 /// Rule 14: a new proof may replace the binding held for the same domain only
 /// if its TXT was signed later, or says the same thing.
 ///

@@ -44,7 +44,7 @@ pub enum Error {
     InvalidP256Key = 24,
 
     // Chain
-    /// The proof does not have exactly six steps.
+    /// The proof does not have exactly the steps this check needs.
     WrongStepCount = 30,
     /// A set is for a name this step does not allow.
     WrongOwner = 31,
