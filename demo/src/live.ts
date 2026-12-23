@@ -5,7 +5,7 @@
  * Usage: npm run live -w demo -- <domain>
  */
 import { Asset, Keypair } from "@stellar/stellar-sdk";
-import { Company, fund, keySigner, NETWORK, openAccount, prove, transfer, UNIT } from "client";
+import { Company, fundAll, keySigner, NETWORK, openAccount, prove, transfer, UNIT } from "client";
 import { ChainError, DEFAULT_RESOLVER, dohLookup, fetchChain, parseZone } from "prover";
 import { report, wait } from "./progress.ts";
 
@@ -23,7 +23,7 @@ const chain = await fetchChain(domain, lookup, Math.floor(Date.now() / 1000)).ca
 
 console.log("Creating wallets and the company's account...");
 const [adminKey, clerkKey, anyoneKey] = [Keypair.random(), Keypair.random(), Keypair.random()];
-await Promise.all([adminKey, clerkKey, anyoneKey].map((key) => fund(key.publicKey())));
+await fundAll(anyoneKey, adminKey, clerkKey);
 const [admin, clerk, anyone] = [keySigner(adminKey), keySigner(clerkKey), keySigner(anyoneKey)];
 const token = Asset.native().contractId(NETWORK);
 const account = await openAccount("real", admin, clerk.address, Asset.native());

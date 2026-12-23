@@ -94,9 +94,34 @@ export function errorCode(events: xdr.DiagnosticEvent[], contract: string): numb
   return undefined;
 }
 
-/** Gives an account test XLM, which also creates it. */
+/**
+ * Makes sure that an account exists and has test XLM. The faucet's own
+ * transactions can expire when testnet is busy, so it is asked again.
+ */
 export async function fund(address: string): Promise<void> {
-  await server.fundAddress(address);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return void (await server.fundAddress(address));
+    } catch (error) {
+      const exists = await server.getAccount(address).then(
+        () => true,
+        () => false,
+      );
+      if (exists) return;
+      if (attempt === 3) throw error;
+    }
+  }
+}
+
+/** Creates new accounts, paid by the first, so that the faucet is used once. */
+export async function fundAll(first: Keypair, ...others: Keypair[]): Promise<void> {
+  await fund(first.publicKey());
+  await sendClassic(
+    others.map((key) =>
+      Operation.createAccount({ destination: key.publicKey(), startingBalance: "500" }),
+    ),
+    [first],
+  );
 }
 
 /** Sends classic operations, which need no preview. The first key pays. */

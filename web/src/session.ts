@@ -6,6 +6,7 @@ import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
 import {
   Company,
   fund,
+  fundAll,
   issue,
   keySigner,
   mint,
@@ -54,13 +55,10 @@ export async function openSession(
   const others = [newKey(), newKey(), newKey()] as const;
   const [current, next, thief] = others.map((key) => key.publicKey()) as [string, string, string];
   const clerk = wallet ?? clerkKey.publicKey();
-  const funded = [adminKey, anyoneKey].map((key) => key.publicKey());
   await Promise.all([
-    ...[...funded, current, next, thief].map(fund),
+    fundAll(anyoneKey, adminKey, ...others, ...(wallet === undefined ? [clerkKey] : [])),
     // The visitor's own wallet may have test money already.
-    fund(clerk).catch((error: unknown) => {
-      if (wallet === undefined) throw error;
-    }),
+    wallet !== undefined && fund(wallet),
   ]);
 
   onStep("Opening the company's account");

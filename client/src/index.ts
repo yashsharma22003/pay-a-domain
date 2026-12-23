@@ -13,4 +13,4 @@ export {
   transfer,
   UNIT,
 } from "./company.ts";
-export { fund, keySigner, NETWORK, sendClassic, type Signer } from "./network.ts";
+export { fund, fundAll, keySigner, NETWORK, sendClassic, type Signer } from "./network.ts";

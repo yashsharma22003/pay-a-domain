@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
 import {
   Company,
-  fund,
+  fundAll,
   issue,
   keySigner,
   mint,
@@ -30,11 +30,7 @@ console.log("Creating wallets, a test dollar and the company's account...");
 const newKey = () => Keypair.random();
 const [adminKey, clerkKey, anyoneKey] = [newKey(), newKey(), newKey()];
 const [supplier, supplierNew, thief] = [newKey(), newKey(), newKey()];
-await Promise.all(
-  [adminKey, clerkKey, anyoneKey, supplier, supplierNew, thief].map((key) =>
-    fund(key.publicKey()),
-  ),
-);
+await fundAll(anyoneKey, adminKey, clerkKey, supplier, supplierNew, thief);
 const [admin, clerk, anyone] = [keySigner(adminKey), keySigner(clerkKey), keySigner(anyoneKey)];
 const dollar = new Asset("TESTUSD", anyone.address);
 const [token, account] = await Promise.all([
