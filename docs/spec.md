@@ -227,7 +227,7 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 
 - `make demo` runs with no wallet and no domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
 - `make demo-live DOMAIN=...` proves and pays any supported domain that has the record.
-- Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks every six hours through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
+- Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks every two hours through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
 - README says the code is unaudited and testnet only.
 
@@ -236,7 +236,7 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 None of these changes a deployed contract.
 
 **Watcher.** The registry cannot see DNS, so after a supplier changes its record someone has to submit the new one. `make watch DOMAINS="..." [ACCOUNT=C...]` does that.
-- Every two minutes it reads each domain's signed chain and what the registry holds. It submits a proof if the address differs, if the domain published `addr=none`, if there is no valid proof, or if the proof ends within 12 hours and the new one lasts at least an hour longer.
+- Every two minutes it reads each domain's signed chain and what the registry holds. It submits a proof if the address differs, if the domain published `addr=none`, if there is no valid proof, or if the proof ends within 18 hours and the new one lasts at least an hour longer.
 - With `ACCOUNT`, it also calls `link` for each new address.
 - It has no special rights and nobody has to trust it. If it stops, we are back to someone submitting proofs by hand.
 - A domain that cannot be read does not hold up the others.

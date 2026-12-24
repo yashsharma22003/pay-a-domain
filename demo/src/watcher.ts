@@ -20,8 +20,11 @@ import { expiresAt, publishedAddress } from "prover";
 
 const HOUR = 60 * 60;
 const LONGEST_BINDING = 7 * 24 * HOUR;
-/** Some DNS providers sign only a day ahead, so this must be well under a day. */
-const RENEW_BELOW = 12 * HOUR;
+/**
+ * Some DNS providers sign only a day ahead. This leaves most of that day for a
+ * scheduled run that comes late, without proving the domain at every run.
+ */
+const RENEW_BELOW = 18 * HOUR;
 
 /** What DNS and the registry say about a domain, or why that is not known. */
 type Look = { steps: SignedStep[]; current: Binding | undefined } | { error: unknown };

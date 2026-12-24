@@ -26,7 +26,7 @@ test("a stop is submitted even when the registry holds no valid address", () => 
 });
 
 test("a proof is renewed before it runs out, if the new one lasts longer", () => {
-  assert.equal(whyProve(published(OLD, 24), holds(OLD, 13), OLD, NOW), undefined);
-  assert.equal(whyProve(published(OLD, 24), holds(OLD, 11), OLD, NOW), "proof runs out soon");
-  assert.equal(whyProve(published(OLD, 11.5), holds(OLD, 11), OLD, NOW), undefined);
+  assert.equal(whyProve(published(OLD, 24), holds(OLD, 19), OLD, NOW), undefined);
+  assert.equal(whyProve(published(OLD, 24), holds(OLD, 17), OLD, NOW), "proof runs out soon");
+  assert.equal(whyProve(published(OLD, 17.5), holds(OLD, 17), OLD, NOW), undefined);
 });

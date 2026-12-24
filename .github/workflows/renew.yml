@@ -1,13 +1,13 @@
 # Keeps the demo domain's proof valid. Some DNS providers sign only a day
-# ahead, so this looks every six hours and submits a new proof when it is
-# needed. Set the repository variable DOMAIN to choose the domain. Until then,
+# ahead, and GitHub starts scheduled jobs late or skips them. So this looks
+# every two hours, and renews a proof with up to 18 hours left. Set the repository variable DOMAIN to choose the domain. Until then,
 # it watches a test domain, to show that the job works.
 #
 # To pass on a change within minutes, keep `make watch` running instead.
 name: Renew proof
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
 
 permissions:
