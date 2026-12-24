@@ -168,6 +168,28 @@ export async function resolve(root: Root, domain: string): Promise<Binding | und
 export const link = (root: Root, sender: Signer, account: string, domain: string) =>
   invoke(sender, policyCall(root, "link", account, domain));
 
+/**
+ * Whom a domain stands for in an account now, or why it cannot be paid. Only a
+ * preview of `link`, which unlike the contract's `payee` says what is missing.
+ */
+export async function payee(root: Root, account: string, domain: string): Promise<Payee | Reason> {
+  let found;
+  try {
+    found = scValToNative((await read(policyCall(root, "link", account, domain)))!);
+  } catch (error) {
+    const code =
+      error instanceof Refused ? errorCode(error.events, deployment.payeePolicies[root]) : undefined;
+    const reason = REASONS[code as keyof typeof REASONS];
+    if (reason === undefined) throw error;
+    return reason;
+  }
+  return {
+    address: found.address,
+    expiresAt: date(found.expires_at),
+    payableFrom: date(found.payable_from),
+  };
+}
+
 const chainCall = (contract: string, method: string, steps: SignedStep[]): Call => ({
   contract,
   method,
@@ -227,32 +249,20 @@ export class Company {
   }
 
   approve(domain: string): Promise<Receipt> {
-    return invoke(this.#admin, this.#policyCall("approve_domain", domain), {
-      account: this.account,
-      rule: RULE.manageDomains,
-    });
+    return this.#manage("approve_domain", domain);
+  }
+
+  /** Stops all payments to a domain at once, until it is approved again. */
+  remove(domain: string): Promise<Receipt> {
+    return this.#manage("remove_domain", domain);
   }
 
   link(sender: Signer, domain: string): Promise<Receipt> {
     return link(this.root, sender, this.account, domain);
   }
 
-  /** Whom a domain stands for now, or why it cannot be paid. */
-  async payee(domain: string): Promise<Payee | Reason> {
-    let payee;
-    try {
-      // Only a preview of `link`, which unlike `payee` says what is missing.
-      payee = scValToNative((await read(this.#policyCall("link", domain)))!);
-    } catch (error) {
-      const reason = error instanceof Refused ? this.#reason(error.events) : undefined;
-      if (reason === undefined) throw error;
-      return reason;
-    }
-    return {
-      address: payee.address,
-      expiresAt: date(payee.expires_at),
-      payableFrom: date(payee.payable_from),
-    };
+  payee(domain: string): Promise<Payee | Reason> {
+    return payee(this.root, this.account, domain);
   }
 
   async balance(): Promise<bigint> {
@@ -294,8 +304,11 @@ export class Company {
     return REASONS[code as keyof typeof REASONS];
   }
 
-  #policyCall(method: string, domain: string): Call {
-    return policyCall(this.root, method, this.account, domain);
+  #manage(method: string, domain: string): Promise<Receipt> {
+    return invoke(this.#admin, policyCall(this.root, method, this.account, domain), {
+      account: this.account,
+      rule: RULE.manageDomains,
+    });
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * A company pays a supplier's domain on testnet, then faces the ways such a
  * payment usually goes wrong. Every step is a real transaction, refusals
- * included. Takes about four minutes.
+ * included. Takes about five minutes.
  */
 import { randomBytes } from "node:crypto";
 import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
@@ -18,7 +18,7 @@ import {
 } from "client";
 import { report, wait } from "./progress.ts";
 import { signTestChain } from "./testchain.ts";
-import { Watcher } from "./watcher.ts";
+import { warning, Watcher } from "./watcher.ts";
 
 const AMOUNT = 100n * UNIT;
 
@@ -59,6 +59,9 @@ await pay(thief, "\"We have a new wallet\", says an email");
 await prove(lookalike, thief, `The thief proves an address for ${lookalike}`);
 await pay(thief, "It is a real proof, for a domain nobody approved");
 
+const watcher = new Watcher({ root: "demo", sender: anyone, account, source: readRecord });
+/** What the watcher finds in the domain's DNS. */
+let published = supplier;
 await watch(supplierNew, "The supplier really changes wallets. A watcher sees it");
 await pay(supplier, "The old address stops at once");
 await pay(supplierNew, "The new address has to wait");
@@ -67,6 +70,10 @@ await pay(supplierNew, "The clerk pays the new address");
 
 await prove(domain, "none", "The supplier stops all payments");
 await pay(supplierNew, "Nothing can be paid until a new address is proven");
+
+await watch(thief, "A thief gets into the supplier's DNS and publishes an address");
+report("The admin saw the warning and stops the domain", "Removed", (await company.remove(domain)).hash);
+await pay(thief, "The thief gets nothing, now or after the wait");
 
 /** Signs a domain's records with the test root and has the registry check them. */
 async function prove(name: string, owner: Keypair | "none", step: string) {
@@ -80,13 +87,20 @@ async function prove(name: string, owner: Keypair | "none", step: string) {
  * tells the account. `make watch` does the same for real domains.
  */
 async function watch(owner: Keypair, step: string) {
-  const source = async (name: string) => signTestChain(name, owner.publicKey());
-  const watcher = new Watcher({ root: "demo", sender: anyone, account, source });
+  published = owner;
   for await (const outcome of watcher.round([domain])) {
+    if (outcome.did === "warned") {
+      console.log(`${"Warning".padEnd(27)}${warning(domain, outcome.change)}`);
+      continue;
+    }
     if (!("hash" in outcome)) throw new Error(`${outcome.did}: ${outcome.why}`);
     if (outcome.did === "proved") report(step, "Proven", outcome.hash);
     else report("It tells the account about the new address", "Linked", outcome.hash);
   }
+}
+
+async function readRecord(name: string) {
+  return signTestChain(name, published.publicKey());
 }
 
 async function link(step: string) {

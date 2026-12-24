@@ -7,6 +7,7 @@ export {
   mint,
   openAccount,
   type Payee,
+  payee,
   type Payment,
   previewKeys,
   previewProof,
