@@ -92,6 +92,12 @@ impl Token {
         from.require_auth();
         Self::mint(env, from, -amount);
     }
+
+    /// Takes the same types of arguments as `transfer`.
+    pub fn burn_from(env: Env, spender: Address, from: Address, amount: i128) {
+        spender.require_auth();
+        Self::mint(env, from, -amount);
+    }
 }
 
 pub struct Company {
@@ -179,6 +185,11 @@ impl Company {
         c
     }
 
+    /// A key that the account does not know yet.
+    pub fn wallet(&self) -> Address {
+        self.env.register(Wallet, ())
+    }
+
     pub fn now(&self) -> u64 {
         self.env.ledger().timestamp()
     }
@@ -236,6 +247,19 @@ impl Company {
             args,
         );
         result.map(Result::unwrap).map_err(|e| code(e.unwrap()))
+    }
+
+    /// What the policy says the account can pay for a domain.
+    pub fn payee(&self, domain: &str) -> Option<Payee> {
+        self.env.invoke_contract(
+            &self.policy,
+            &Symbol::new(&self.env, "payee"),
+            vec![
+                &self.env,
+                self.val(&self.account),
+                self.val(self.text(domain)),
+            ],
+        )
     }
 
     pub fn approve(&self, domain: &str) -> Result<(), u32> {

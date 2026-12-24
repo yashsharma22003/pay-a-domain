@@ -6,6 +6,8 @@ mod company;
 #[cfg(test)]
 mod payments;
 #[cfg(test)]
+mod recovery;
+#[cfg(test)]
 mod setup;
 #[cfg(test)]
 mod types;

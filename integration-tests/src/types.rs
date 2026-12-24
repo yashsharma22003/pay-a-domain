@@ -71,6 +71,8 @@ pub struct Payee {
 /// Errors of the payee policy.
 pub mod refused {
     pub const RULE_NOT_FOR_ONE_CONTRACT: u32 = 100;
+    pub const ALREADY_INSTALLED: u32 = 101;
+    pub const NOT_INSTALLED: u32 = 102;
     pub const INVALID_DOMAIN: u32 = 103;
     pub const DOMAIN_NOT_APPROVED: u32 = 104;
     pub const NOT_SIGNED: u32 = 110;
@@ -85,6 +87,7 @@ pub mod refused {
     pub const RULE_SKIPS_PAYEE_POLICY: u32 = 200;
     pub const PAYEE_POLICY_IS_REQUIRED: u32 = 201;
     // OpenZeppelin
+    pub const CONTEXT_RULE_NOT_FOUND: u32 = 3000;
     pub const UNVALIDATED_CONTEXT: u32 = 3002;
     pub const UNAUTHORIZED_SIGNER: u32 = 3016;
     pub const SPENDING_LIMIT_EXCEEDED: u32 = 3221;

@@ -125,6 +125,47 @@ fn shared_address_stays_with_the_domain_paid_sooner() {
     c.pay(&c.supplier(1), 100).unwrap();
 }
 
+// Two brands of one supplier, for example, or a company that moves to a new
+// domain and keeps its wallet.
+#[test]
+fn address_can_move_from_one_approved_domain_to_another() {
+    let c = Company::ready_to_pay();
+    c.approve("other.test").unwrap();
+    c.prove("acme.test", 2);
+    c.prove("other.test", 1);
+    refused(&c, &c.supplier(1), refused::ADDRESS_CHANGED);
+    c.link("other.test").unwrap();
+    c.pass(WAIT);
+    c.pay(&c.supplier(1), 100).unwrap();
+}
+
+// The app and the watcher show people these dates.
+#[test]
+fn payee_says_what_can_be_paid_and_when() {
+    let c = Company::new();
+    c.prove("acme.test", 1);
+    assert_eq!(c.payee("acme.test"), None);
+
+    c.pass(HOUR);
+    c.approve("acme.test").unwrap();
+    let payee = c.payee("acme.test").unwrap();
+    assert_eq!(payee.address, c.supplier(1));
+    assert_eq!(payee.expires_at, NOW + 7 * DAY);
+    assert_eq!(payee.payable_from, NOW + HOUR + WAIT);
+    assert_eq!(c.link("acme.test"), Ok(payee));
+
+    // Another address waits from the moment it was proven.
+    c.pass(HOUR);
+    c.prove("acme.test", 2);
+    let payee = c.payee("acme.test").unwrap();
+    assert_eq!(payee.address, c.supplier(2));
+    assert_eq!(payee.payable_from, NOW + 2 * HOUR + WAIT);
+
+    c.pass(HOUR);
+    c.publish("acme.test", "none", DAY);
+    assert_eq!(c.payee("acme.test"), None);
+}
+
 // Someone may have proven an address long ago. The company still gets the full
 // waiting period to notice a wrong approval.
 #[test]
@@ -183,6 +224,10 @@ fn only_a_plain_transfer_is_allowed() {
     assert_eq!(error, Err(refused::NOT_A_TRANSFER));
     let burn = vec![&c.env, account, amount];
     let error = c.call(&clerk, PAY, &c.token, "burn", burn);
+    assert_eq!(error, Err(refused::NOT_A_TRANSFER));
+    // Its arguments look exactly like those of a transfer to the supplier.
+    let burn_from = vec![&c.env, account, to, amount];
+    let error = c.call(&clerk, PAY, &c.token, "burn_from", burn_from);
     assert_eq!(error, Err(refused::NOT_A_TRANSFER));
 
     let from = c.val(&c.clerks[1]);

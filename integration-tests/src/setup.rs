@@ -111,6 +111,40 @@ fn payee_policy_cannot_be_taken_off_a_rule() {
     assert_eq!(c.pay(&c.supplier(66), 100), Err(refused::UNKNOWN_RECIPIENT));
 }
 
+#[test]
+fn removed_payment_rule_leaves_nothing_behind() {
+    let c = Company::ready_to_pay();
+    let old = rule(&c, PAY);
+    let policy_call = |function: &str, args| c.as_admins(MANAGE_DOMAINS, &c.policy, function, args);
+    let install = || vec![&c.env, c.val(()), c.val(&old), c.val(&c.account)];
+    let uninstall = || vec![&c.env, c.val(&old), c.val(&c.account)];
+    let error = policy_call("install", install());
+    assert_eq!(error, Err(refused::ALREADY_INSTALLED));
+
+    let args = vec![&c.env, c.val(PAY)];
+    c.as_admins(MANAGE_ACCOUNT, &c.account, "remove_context_rule", args)
+        .unwrap();
+    let error = c.pay(&c.supplier(1), 100);
+    assert_eq!(error, Err(refused::CONTEXT_RULE_NOT_FOUND));
+    let error = policy_call("uninstall", uninstall());
+    assert_eq!(error, Err(refused::NOT_INSTALLED));
+    policy_call("install", install()).unwrap();
+
+    // A new rule works at once. The approved domains are still there.
+    let token = ContextRuleType::CallContract(c.token.clone());
+    let policies = map![&c.env, (c.policy.clone(), c.val(()))];
+    add_rule(&c, token, &c.clerks[0], policies).unwrap();
+    let args = vec![
+        &c.env,
+        c.val(&c.account),
+        c.val(c.supplier(1)),
+        c.val(100i128),
+    ];
+    c.call(&[&c.clerks[0]], PAY + 1, &c.token, "transfer", args)
+        .unwrap();
+    assert_eq!(c.balance(&c.supplier(1)), 100);
+}
+
 // The policy checks for itself what the account already guarantees.
 #[test]
 fn policy_refuses_a_default_rule() {
