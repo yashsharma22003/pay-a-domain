@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test demo demo-live watch fuzz budget compare coverage lint check
+.PHONY: build web web-build test browser-test demo demo-live watch fuzz budget compare coverage lint check
 
 build:
 	stellar contract build
@@ -26,6 +26,11 @@ web-build: node_modules $(TESTCHAIN)
 test: build node_modules
 	cargo test
 	npm test
+
+# A visitor's story in a real browser, with the built app and testnet.
+browser-test: web-build
+	npx playwright install chromium
+	npm run test:browser -w web
 
 # Real payments on testnet, allowed and refused. Creates its own wallets. Rust
 # signs the test domains, so it is built before the first payment.

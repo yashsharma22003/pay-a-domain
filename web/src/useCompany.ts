@@ -21,6 +21,12 @@ export interface Supplier {
   onStellar: Payee | Reason;
 }
 
+/** The last address the account had for a domain, and the one before it. */
+export interface Known {
+  address: string;
+  before?: string;
+}
+
 export type Company = ReturnType<typeof useCompany>;
 
 export function useCompany() {
@@ -28,6 +34,8 @@ export function useCompany() {
   const [entries, setEntries] = useState(() => load<Entry[]>("payments") ?? []);
   /** The last proof of each domain made here, by transaction. */
   const [proofs, setProofs] = useState(() => load<Record<string, string>>("proofs") ?? {});
+  /** Kept here because the ledger does not list a domain's old addresses. */
+  const [known, setKnown] = useState(() => load<Record<string, Known>>("known") ?? {});
   const [supplier, setSupplier] = useState<Supplier>();
   const [balance, setBalance] = useState<bigint>();
   const [busy, setBusy] = useState<string>();
@@ -38,6 +46,7 @@ export function useCompany() {
   useEffect(() => save("session", session), [session]);
   useEffect(() => save("payments", entries), [entries]);
   useEffect(() => save("proofs", proofs), [proofs]);
+  useEffect(() => save("known", known), [known]);
 
   const company = useMemo(() => session && companyOf(session), [session?.account]);
 
@@ -64,6 +73,9 @@ export function useCompany() {
         lookUp(current.root, domain, current.test),
         company.payee(domain),
       ]);
+      if (typeof onStellar === "object") {
+        setKnown((all) => ({ ...all, [domain]: remember(all[domain], onStellar.address) }));
+      }
       if (latest.current === domain) setSupplier({ domain, lookup, onStellar });
       return { lookup, onStellar };
     },
@@ -85,6 +97,7 @@ export function useCompany() {
     setSession(undefined);
     setEntries([]);
     setProofs({});
+    setKnown({});
     setSupplier(undefined);
     setBalance(undefined);
   };
@@ -124,6 +137,12 @@ export function useCompany() {
       await refresh(domain);
     });
 
+  const stop = (domain: string) =>
+    run("The admin is stopping the domain", async () => {
+      await company!.remove(domain);
+      await refresh(domain);
+    });
+
   const update = (domain: string) =>
     run("Reading the domain's DNS", async () => {
       await submit(session!, domain, Promise.resolve(true));
@@ -137,7 +156,7 @@ export function useCompany() {
       setSession(changed);
       const approved = company!.payee(domain).then((payee) => payee !== "DomainNotApproved");
       await submit(changed, domain, approved);
-      if (supplier?.domain === domain) await refresh(domain, changed);
+      if (latest.current === domain) await refresh(domain, changed);
     });
 
   const pay = (payee: string, address: string, amount: number) =>
@@ -149,9 +168,14 @@ export function useCompany() {
     });
 
   return {
-    session, entries, proofs, supplier, balance, busy, error,
-    open, close, select, clear, approve, update, publish, pay,
+    session, entries, proofs, known, supplier, balance, busy, error,
+    open, close, select, clear, approve, stop, update, publish, pay,
   };
+}
+
+function remember(last: Known | undefined, address: string): Known {
+  if (last === undefined) return { address };
+  return last.address === address ? last : { address, before: last.address };
 }
 
 function explain(cause: unknown): string {

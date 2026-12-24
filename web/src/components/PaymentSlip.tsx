@@ -1,7 +1,7 @@
 import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
 import { isTestDomain } from "../chains.ts";
 import type { Session } from "../session.ts";
-import { isAddress, isDomain, lookalikeOf, short } from "../text.ts";
+import { duration, isAddress, isDomain, lookalikeOf, short } from "../text.ts";
 import type { Company, Supplier } from "../useCompany.ts";
 import { useNow } from "../useNow.ts";
 import { checkUrl } from "../useRoute.ts";
@@ -150,29 +150,32 @@ function Status({
       </p>
     );
   }
-  const known = lookalikeOf(domain, session.root === "demo" ? [session.supplier] : []);
+  const twin = lookalikeOf(domain, session.root === "demo" ? [session.supplier] : []);
+  const known = company.known[domain];
   if (onStellar === "DomainNotApproved") {
     return (
       <>
         <p>
-          {known ? (
+          {twin ? (
             <strong>
-              This is not {known}. It is a different domain with a very similar name.
+              This is not {twin}. It is a different domain with a very similar name.
             </strong>
+          ) : known ? (
+            "Your company stopped paying this domain. If an admin approves it again, the waiting period starts over."
           ) : (
             "The company has not approved this domain yet. An admin does that once per supplier."
           )}
         </p>
-        {known
+        {twin
           ? step("Approve it anyway", () => company.approve(domain), "")
           : step(`Approve ${domain}`, () => company.approve(domain))}
       </>
     );
   }
   // Approving a lookalike does not make it the supplier, so the warning stays.
-  const warning = known && (
+  const warning = twin && (
     <p>
-      <strong>Warning: this is not {known}. Your company approved this lookalike.</strong>
+      <strong>Warning: this is not {twin}. Your company approved this lookalike.</strong>
     </p>
   );
   const published = lookup.status === "published" ? lookup.address : undefined;
@@ -199,6 +202,28 @@ function Status({
     );
   }
   const waiting = onStellar.payableFrom.getTime() + LEDGER_LAG_MS - now;
+  if (known?.before !== undefined && known.address === onStellar.address) {
+    return (
+      <>
+        {warning}
+        <section className="change" role={waiting > 0 ? "alert" : undefined}>
+          <h2>{domain} changed its address</h2>
+          <dl>
+            <dt>Old</dt>
+            <dd className="address">{short(known.before)}</dd>
+            <dt>New</dt>
+            <dd className="address">{short(onStellar.address)}</dd>
+          </dl>
+          <p>
+            {waiting > 0
+              ? `The account can pay the new address in ${duration(waiting)}. Until then, call the supplier on a number you already had. If they did not change it, stop paying this domain.`
+              : "The waiting period is over, so the account will pay the new address."}
+          </p>
+          {step("Stop paying this domain", () => company.stop(domain), "")}
+        </section>
+      </>
+    );
+  }
   return (
     <>
       {warning}
@@ -207,7 +232,7 @@ function Status({
         <span className="address">{short(onStellar.address)}</span>
         <br />
         {waiting > 0
-          ? `It is new, so the account waits another ${Math.ceil(waiting / 1000)} seconds before paying it.`
+          ? `It is new, so the account waits another ${duration(waiting)} before paying it.`
           : "The account will pay it."}
       </p>
     </>

@@ -9,6 +9,14 @@ export const transactionUrl = (hash: string) =>
 export const contractUrl = (id: string) =>
   `https://stellar.expert/explorer/testnet/contract/${id}`;
 
+/** The time left, in one unit: "45 seconds", "3 hours". */
+export function duration(milliseconds: number): string {
+  const seconds = Math.ceil(milliseconds / 1000);
+  const [size, unit] = seconds > 7200 ? [3600, "hour"] : seconds > 120 ? [60, "minute"] : [1, "second"];
+  const count = Math.ceil(seconds / size);
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 /** Why the account refused, for the person who tried to pay. */
 export const REFUSALS: Record<Reason, string> = {
   UnknownRecipient: "This address does not belong to any domain the company approved.",
