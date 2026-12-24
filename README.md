@@ -21,13 +21,13 @@ Business email compromise cost its victims [over $3 billion in 2025](https://the
 
 ## How to run
 
-You need Node 22.18 or later and `make`. There are no environment variables to set and no wallet to bring. This one command runs the whole story on testnet, about four and a half minutes with two payments made and five refused:
+You need Node 22.18 or later, `make`, and Rust installed with [rustup](https://rustup.rs), which picks the right version by itself. There are no environment variables to set and no wallet to bring. This one command runs the whole story on testnet, with two payments made and five refused. It takes about five minutes the first time:
 
 ```sh
 make demo
 ```
 
-It prints a link for every transaction. For the app you also need Rust, installed with [rustup](https://rustup.rs), which picks the right version by itself:
+It prints a link for every transaction. The app needs nothing more:
 
 ```sh
 make web        # http://localhost:5173
@@ -37,7 +37,7 @@ Press "Open a test company", approve the supplier and pay it. Then try what the 
 
 The app can also say whether any real company could be paid this way. Open http://localhost:5173/#/check/paypal.com or enter another domain. A contract on testnet checks the domain's live signatures while you wait, and the page shows what is still missing. It needs no wallet and sends no transaction.
 
-To check the code, you also need [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30:
+To check the code, you need [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30:
 
 ```sh
 make test                           # includes a real .com chain recorded on 2026-12-22

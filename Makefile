@@ -27,8 +27,10 @@ test: build node_modules
 	cargo test
 	npm test
 
-# Real payments on testnet, allowed and refused. Creates its own wallets.
+# Real payments on testnet, allowed and refused. Creates its own wallets. Rust
+# signs the test domains, so it is built before the first payment.
 demo: node_modules
+	cargo build --quiet -p testchain
 	npm start -w demo --silent
 
 # Pays a real domain that has published a payment record:
