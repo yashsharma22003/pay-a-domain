@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test demo demo-live watch fuzz budget compare lint check
+.PHONY: build web web-build test demo demo-live watch fuzz budget compare coverage lint check
 
 build:
 	stellar contract build
@@ -56,14 +56,17 @@ budget: build
 	REGISTRY_WASM=$(CURDIR)/$(WASM)/registry.wasm \
 		cargo test -- --ignored --nocapture proof_fits_the_budget
 
-# Fails if this source does not build the registry and account on testnet.
+# Asks testnet which code each contract runs. Fails if this source does not
+# build exactly that.
 compare: build
-	@for name in registry account; do \
-		hash=$$(sha256sum $(WASM)/$$name.wasm | cut -d' ' -f1); \
-		grep -q "\"$${name}WasmHash\": \"$$hash\"" deployments/testnet.json \
-			&& echo "$$name: same as on testnet" \
-			|| { echo "$$name: differs from testnet ($$hash)"; exit 1; }; \
-	done
+	@scripts/compare-testnet.sh
+
+# Lines of the verifier and the registry that tests reach. The other contracts
+# are tested as built Wasm, which this cannot measure. Needs a one-time
+# `cargo install cargo-llvm-cov`.
+coverage:
+	rustup component add llvm-tools
+	cargo llvm-cov -p dnssec -p registry --summary-only --ignore-filename-regex test.rs
 
 lint: node_modules
 	cargo fmt --check
