@@ -113,6 +113,19 @@ export async function fund(address: string): Promise<void> {
   }
 }
 
+/**
+ * The SDK calls every failed look-up a missing account, even without a
+ * connection. A second question that always has an answer tells them apart.
+ */
+async function accountOf(address: string) {
+  try {
+    return await server.getAccount(address);
+  } catch (error) {
+    await server.getLatestLedger();
+    throw error;
+  }
+}
+
 /** Creates new accounts, paid by the first, so that the faucet is used once. */
 export async function fundAll(first: Keypair, ...others: Keypair[]): Promise<void> {
   await fund(first.publicKey());
@@ -212,7 +225,7 @@ function builderFor(account: Account, operations: xdr.Operation[], fee = FEE_BID
 }
 
 const builder = async (source: string, operations: xdr.Operation[], fee?: string) =>
-  builderFor(await server.getAccount(source), operations, fee);
+  builderFor(await accountOf(source), operations, fee);
 
 const simulate = async (source: string, operation: xdr.Operation) =>
   checked(await server.simulateTransaction((await builder(source, [operation])).build()));
