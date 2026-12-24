@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 7, 23 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
+Draft 8, 24 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
 
 ## 1. What we are building
 
@@ -60,7 +60,7 @@ For a `.com` domain, six signed record sets in this order:
 
 ## 5. Rules the verifier must enforce
 
-Each rule gets at least one test that breaks it.
+Each rule gets at least one test that breaks it. They are listed at the end of this section.
 
 **Chain**
 1. Every step is checked only against keys proven by the step before.
@@ -86,6 +86,27 @@ Each rule gets at least one test that breaks it.
 12. The ledger time must be inside every signature's validity window.
 13. A binding expires at the earliest expiry in the chain, and never more than 7 days after it was proven. Some domains sign for years: a real test record I used was valid for about 15.
 14. A newer TXT signature replaces an older one. An older one is refused, so a retired address cannot be replayed over a new one. If the signing times are equal but the address differs, refuse. `addr=none` counts as a different address. This comparison must still work after the current binding expires (section 6).
+
+**Tests that break each rule**, in `crates/dnssec/src/tests` unless another place is given
+
+| Rule | Tests |
+|---|---|
+| 1 | `rule_1_keys_must_be_proven_by_the_step_before`, `every_signature_is_checked`, `sha1_ds_is_not_trusted` |
+| 2 | `rule_2_signer_must_be_the_owning_zone`, `rule_2_ds_must_come_from_the_parent` |
+| 3 | `rule_3_key_tag_and_algorithm_must_match`, `rule_3_unusable_keys_are_refused`, `rule_3_ambiguous_key_tag_is_refused` |
+| 4 | `rule_4_order_and_types_are_fixed`, `rule_4_txt_name_is_exact` |
+| 5 | `every_truncation_is_refused`, `leftover_bytes_are_refused`, `lengths_inside_records_are_checked` |
+| 6 | `a_set_shares_name_type_and_class` |
+| 7 | `unusual_names_are_refused`, `wildcard_label_count_is_refused`, `cname_is_refused` |
+| 5 to 7, at each step | `rules_5_to_7_apply_at_every_step` |
+| 8 | `rule_8_one_payment_string_per_network`, `invalid_strings` |
+| 9 | `malformed_padding_is_refused` |
+| 10 | `signature_not_below_modulus_is_refused` |
+| 11 | `high_s_is_converted` |
+| 9 to 11, in a chain | `rules_9_to_11_apply_in_the_chain` |
+| 12 | `rule_12_every_signature_must_be_current` |
+| 13 | `rule_13_binding_expires_with_the_chain_or_after_7_days`; in the registry, `binding_expires` |
+| 14 | `rule_14_older_records_cannot_replace_newer_ones`; in the registry, `older_record_never_replaces_a_newer_one`, `same_signing_time_cannot_change_the_address`, `stored_record_outlives_the_binding` |
 
 ## 6. Contract interfaces
 
@@ -136,20 +157,21 @@ The constructor creates exactly three rules. Whoever signs must name the rule th
 
 ## 7. Attacks
 
-| Attack | Result |
-|---|---|
-| Email with a new wallet address | Refused: address is not linked to an approved domain |
-| Lookalike domain with valid DNSSEC (`acme-pay.com`) | Refused: domain not approved |
-| Tampered record or forged RSA signature | Refused by the Registry |
-| Expired proof, or an old one replayed after a newer one was proven | Refused by the Registry |
-| Skipping the app and calling the token directly | Refused by the policy |
-| An approved supplier publishes another supplier's address, to hold up its payments | No effect: the address stays with the domain that can be paid sooner |
-| Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit |
-| Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven |
-| Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to notice |
-| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it. The watcher does so within minutes, for as long as someone runs it |
-| Admin keys stolen | **Delayed, not stopped.** A thief must first approve a domain of their own, which starts the waiting period. They can also raise the spending limit and lock the real admins out |
-| DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept |
+| Attack | Result | Test |
+|---|---|---|
+| Email with a new wallet address | Refused: address is not linked to an approved domain | `address_from_an_email_is_refused` |
+| Lookalike domain with valid DNSSEC (`acme-pay.com`) | Refused: domain not approved | `lookalike_domain_is_refused` |
+| Tampered record or forged RSA signature | Refused by the Registry | `any_change_without_the_keys_is_refused`, `malformed_padding_is_refused`, `bad_proofs_store_nothing` |
+| Expired proof, or an old one replayed after a newer one was proven | Refused by the Registry | `binding_expires`, `older_record_never_replaces_a_newer_one`, `none_stops_payment_at_once_and_blocks_replay` |
+| Skipping the app and calling the token directly, with `transfer` or anything else | Refused by the policy | `only_a_plain_transfer_is_allowed`, `a_clerk_must_sign` |
+| An admin tries to send tokens around the policy | Refused by the account | `rules_that_skip_the_policy_are_refused`, `payee_policy_cannot_be_taken_off_a_rule`, `account_has_no_execute_function` |
+| An approved supplier publishes another supplier's address, to hold up its payments | No effect: the address stays with the domain that can be paid sooner | `shared_address_stays_with_the_domain_paid_sooner` |
+| Clerk's key stolen | Can pay only approved suppliers' proven addresses, up to the spending limit. Admins replace the key | `spending_limit_applies_to_real_suppliers_too`, `admins_replace_a_stolen_clerk_key` |
+| Supplier's wallet stolen | Supplier publishes `addr=none`; payments stop once that record is proven | `supplier_can_stop_payments` |
+| Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to act on the warning (section 12) and remove the domain | `changed_address_can_be_stopped_during_the_wait`, and the watcher's tests in `demo/test` |
+| Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it. The watcher does so within minutes, for as long as someone runs it | None: the contracts cannot know. `a change in DNS is submitted at once` covers the watcher |
+| Admin keys stolen | **Delayed, not stopped.** A thief must first approve a domain of their own, which starts the waiting period. They can also raise the spending limit and lock the real admins out | `waiting_period_also_runs_from_the_approval` |
+| DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept | None |
 
 The last four go in the README as stated limits.
 
@@ -163,7 +185,7 @@ The last four go in the README as stated limits.
 | One full proof in the release `registry`, parsing and storage included | 58M of the 400M instructions allowed, on testnet with the test chain |
 | Real chains on testnet | `probe` accepted the live chains of `cloudflare.com` and `nic.online` on 23 Dec 2026 |
 | High-S signatures | Refused by Stellar's host code, confirmed in source |
-| Company account on testnet | Two allowed payments and five refused ones, each a real transaction (listed in the README) |
+| Company account on testnet | Two allowed payments and six refused ones, each a real transaction (listed in the README) |
 | Ways around the policy | Tests try each one against the built contracts: default rules, rules without the policy, removing the policy, other rule numbers, missing signatures, other token calls |
 | Agreement with a standard library | 51 real domains: the same 34 accepted by our verifier and by one built on `hickory-proto`; the other 17 use a top-level domain with an RSA key under 2048 bits, which we refuse |
 | Random damage | 60,000 damaged chains with valid signatures: everything we accepted meant the same to the second verifier |
@@ -235,6 +257,15 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 
 None of these changes a deployed contract.
 
+**Address-change warning.** A real wallet change and a break-in at the supplier's DNS look the same to the contracts. Only a person can tell them apart, by calling the supplier, so someone has to be told while the waiting period runs.
+- The watcher warns when the address that the registry holds for a domain is not the last one it saw. It compares with the registry, not only with DNS, because a thief may have submitted the change and put the DNS back.
+- A stop (`addr=none`) is not a change, but it does not make the watcher forget the address from before.
+- A watcher that has just started has nothing to compare with. With `ACCOUNT`, it warns about every address that is still in its waiting period.
+- Each warning names the domain, the old and the new address, and when the account can pay the new one. It is given once. With `WEBHOOK` it is also posted as `{"text": "..."}`, and tried again each round until it is accepted.
+- The app shows the same, and an admin can stop the domain there. That calls `remove_domain`, which works at once and restarts the wait if the domain is approved again.
+- The app remembers old addresses in the browser. The policy stores no list of them, so on another computer a change looks like a new supplier's address: the wait is shown, the old address is not.
+- **It is only a warning.** If nobody reads it in time, the new address gets paid.
+
 **Watcher.** The registry cannot see DNS, so after a supplier changes its record someone has to submit the new one. `make watch DOMAINS="..." [ACCOUNT=C...]` does that.
 - Every two minutes it reads each domain's signed chain and what the registry holds. It submits a proof if the address differs, if the domain published `addr=none`, if there is no valid proof, or if the proof ends within 18 hours and the new one lasts at least an hour longer.
 - With `ACCOUNT`, it also calls `link` for each new address.
@@ -248,6 +279,25 @@ None of these changes a deployed contract.
 - The answers are: ready, record missing, record wrong, DNS not signed, key not supported, signatures broken. Each says what to do next, with the exact record to add.
 
 **Example contract.** `examples/grant-payout` stores grants by domain and calls `resolve` when it pays. It copies the registry's interface instead of depending on this repository, because that is what an outside project would do.
+
+## 13. Lost keys, and money that gets stuck
+
+The account has no way out for its money except a payment to a proven address of an approved domain. That is what stops thieves and dishonest admins. It also means that a company has to prepare.
+
+| What happens | What still works | Test |
+|---|---|---|
+| A clerk's key is lost or stolen | Admins replace it | `admins_replace_a_stolen_clerk_key` |
+| An admin's key is stolen, and the admin still has a copy | The admins replace it on rules 0 and 1. A new signer counts at once, so it signs the removal of the old one too | `admins_replace_one_of_themselves` |
+| An admin's key is lost | Rules 0 and 1 need every admin, so nothing can be approved or changed any more. Clerks can still pay the domains approved before | `lost_admin_key_does_not_lock_up_the_money` |
+| The registry stops accepting proofs | Payments go on until the last proofs expire, at most seven days. Then the money is stuck | `money_stays_put_when_no_proof_is_valid` |
+
+**On day one a company should:**
+1. **Approve a domain of its own.** A clerk can then always send the balance to an address that this domain publishes, within the daily limit. The address can be chosen later, when it is needed.
+2. **Set up a backup key.** All admins together add a second rule for calls to the account itself, signed by one of them and a key kept offline. Those two can then replace a lost admin (`backup_key_replaces_a_lost_admin`). They can also change every signer, so the offline key needs the same care as an admin's.
+
+**When the registry can stop accepting proofs.** The verifier accepts RSA keys of exactly 2048 bits. The root zone signs its records with such a key today. ICANN's [proposal](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) for its next key change, from RSA to P-256, first cuts the root's zone signing key to 1536 bits. ICANN [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. From then on step 2 of every real proof would fail, whatever the top-level domain. Later in the same change the root key itself is replaced, which this registry cannot follow either.
+
+So the first work after the hackathon, before any real money, is a verifier that accepts 1536-bit keys, a registry that follows new root keys, and a slow, visible way for an account to move to a newer registry.
 
 ## Sources
 

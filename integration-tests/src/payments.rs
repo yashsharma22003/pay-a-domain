@@ -90,6 +90,20 @@ fn removed_domain_is_no_longer_paid() {
     refused(&c, &c.supplier(1), refused::TOO_EARLY);
 }
 
+// Someone got into the supplier's DNS. The warning is only worth something if
+// the company can still act on it.
+#[test]
+fn changed_address_can_be_stopped_during_the_wait() {
+    let c = Company::ready_to_pay();
+    c.prove("acme.test", 66);
+    c.link("acme.test").unwrap();
+    c.pass(WAIT - 1);
+    c.remove("acme.test").unwrap();
+    c.pass(WAIT);
+    refused(&c, &c.supplier(66), refused::DOMAIN_NOT_APPROVED);
+    assert_eq!(c.link("acme.test"), Err(refused::DOMAIN_NOT_APPROVED));
+}
+
 // A supplier's smart wallet is a contract.
 #[test]
 fn contract_address_is_paid() {
