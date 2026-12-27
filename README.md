@@ -194,7 +194,7 @@ scripts/submit-chain.sh demo chain.json
 - `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and puts it in signing order. It does not check signatures; the library does.
 - `client`: TypeScript code that the app and the demo share: opening an account, submitting proofs, paying.
 - `web`: the app. Its keys are created in the browser and hold only test money.
-- `demo`: the commands above, and the watcher. `.github/workflows/renew.yml` runs it every two hours to keep a domain's proof valid.
+- `demo`: the commands above, and the watcher. `.github/workflows/renew.yml` runs it on a schedule to keep a domain's proof valid. It asks for every two hours, and GitHub has started it every five to seven.
 - `examples/grant-payout`: a contract that pays domains, for others to copy.
 - `integration-tests`: the contracts together, as built for release.
 
