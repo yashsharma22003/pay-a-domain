@@ -229,7 +229,7 @@ scripts/submit-chain.sh demo chain.json
 
 ## Credits and related work
 
-- [ENS](https://docs.ens.domains) has long checked DNSSEC inside Ethereum contracts. This is the first DNSSEC verifier we could find on Stellar. No ENS code is used here, only some of its test data.
+- [ENS](https://docs.ens.domains/registry/dns) has long checked DNSSEC inside Ethereum contracts. This is the first DNSSEC verifier we could find on Stellar. No ENS code is used here, only some of its test data.
 - The account, its rules and the spending limit come from [OpenZeppelin's Stellar contracts](https://github.com/OpenZeppelin/stellar-contracts).
 - [PayeeCheck](https://github.com/payeecheck/payeecheck) keeps a directory of verified domains and gives advice. Here there is no directory, and the account enforces the answer.
 - DNS has had its own [`WALLET` record type](https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml), number 262, since 2024, and [TYPE/262](https://github.com/Type262/262) uses it to send funds to domains on other chains. We read a TXT record because any DNS provider can add one. Reading `WALLET` too would need a new registry.
