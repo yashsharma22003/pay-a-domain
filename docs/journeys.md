@@ -1,0 +1,78 @@
+# Who does what
+
+Each role has its own entry point and its own wallet. The app holds no keys. The contract decides what a wallet may do, and the pages only show or hide buttons.
+
+`make browser-test` runs the first four journeys on testnet, in four separate browsers. It replaces the wallet extension and DNS with stand-ins. The status lines below say what has also been done without them.
+
+Those runs used the real Varial extension, built from its public source, in two browser profiles with a wallet each. They were driven by a script on 28 December 2026 and left two accounts on testnet: [`CDKGP2J3...XAV5`](https://stellar.expert/explorer/testnet/contract/CDKGP2J3FO3IUYAJHMP4JJBPW4DLFQZINJBE74JGPCPFFUEVXICYXAV5) and [`CBKADNN7...GULS`](https://stellar.expert/explorer/testnet/contract/CBKADNN7J6OI2UZZ6MGARXXZQ5OL2JQNAUWLFE2YD2X6I4YJEUM6GULS).
+
+## Supplier
+
+- **Starts at:** `#/get-paid`
+- **Brings:** a domain with DNSSEC, and a Stellar wallet
+- **Role enforced by:** DNS. Only the domain's owner can publish a signed record.
+
+1. Enters the domain. A contract on testnet checks its live signatures, and the page says what is missing.
+2. Connects a wallet. A new one gets test XLM and permission to hold USDC.
+3. Copies the record and adds it at the DNS provider.
+4. Checks again, then puts the proof on Stellar with one signature.
+5. Tells customers "please pay us at example.com".
+
+**Later:** a new wallet means a new record and a new proof. `addr=none` stops all payments. A proof lasts seven days at most, so it has to be renewed: here, by any customer, or by the watcher.
+
+**When it goes wrong:** unsigned domain, unsupported key, mistake in the record, no answer from DNS, and a declined signature each have their own message.
+
+**Status:** steps 1 and 2 run with the real Varial extension and a real domain. Steps 3 to 5 have run with test domains only, because no real domain has published a record yet.
+
+## Admin
+
+- **Starts at:** `#/open`, then the company's own link
+- **Brings:** a wallet
+- **Role enforced by:** the account contract
+
+1. Names the clerks, the currency and the daily limit, and signs once to open the account.
+2. Adds money from the wallet.
+3. Approves a supplier's domain. A name close to an approved one gets a warning.
+4. Sends the company's link to the clerk.
+
+**Later:** adds and removes clerks. When a supplier's address changes, the page shows the old and the new one, the time left, and a button to stop the domain.
+
+**When it goes wrong:** the page needs an account with one admin. With several, each action needs all their signatures, which it cannot collect yet. A lost admin key cannot be replaced, so the page tells the admin to keep a backup.
+
+**Status:** steps 1 to 3 run with the real Varial extension. Stopping a changed address has run in the automated test only.
+
+## Clerk
+
+- **Starts at:** the link from the admin, `#/company/C...`
+- **Brings:** a wallet that the admin has named
+- **Role enforced by:** the account contract
+
+1. Enters the supplier's domain. The page says whether it can be paid, or what is missing and who can fix it.
+2. Enters the amount and signs. The account checks the address again and pays or refuses.
+
+**When it goes wrong:** an address from an email is refused. So is an amount over the daily limit. The same amount to the same domain within a day brings up a question first.
+
+**Status:** a refusal has run with the real Varial extension. The account refused in a preview, so no transaction was sent. A successful payment has run in the automated test only, because it needs a domain with a record.
+
+## Reviewer
+
+- **Starts at:** the same link, without a wallet
+- **Brings:** nothing
+
+Sees the suppliers, the payments of the last seven days with their transactions, the balance, the limit, the waiting period and the people. All of it comes from the ledger, so it is the same in every browser.
+
+**Status:** run on testnet in a clean browser.
+
+## Watcher
+
+- **Starts at:** `make watch DOMAINS="acme.com" ACCOUNT=C...`
+- **Brings:** a computer that stays on, and a webhook for warnings
+- **Role enforced by:** nothing. It has no rights that others lack.
+
+Submits each change in a supplier's DNS, renews proofs, and warns people about changed addresses.
+
+**Status:** a scheduled job has run it on a test domain since December 2026. On real domains it has only met ones without a record.
+
+## Attacker
+
+There is no page for this role. An attacker sends an address by email, registers a similar domain, steals a clerk's key, or breaks into a supplier's DNS. [Section 7 of the spec](spec.md#7-attacks) lists each attack with the test that covers it.

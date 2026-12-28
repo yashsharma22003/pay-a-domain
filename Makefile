@@ -9,17 +9,17 @@ node_modules: package-lock.json
 	npm ci
 	touch node_modules
 
-# Signs test domains in the browser, with the same code that the tests use.
+# Signs test domains for the browser test. The app itself does not contain it.
 TESTCHAIN := target/wasm32-unknown-unknown/release/testchain.wasm
 $(TESTCHAIN): $(wildcard crates/testchain/src/*.rs crates/dnssec/src/*.rs) Cargo.lock
 	cargo rustc -p testchain --lib --crate-type cdylib --release --target wasm32-unknown-unknown
 
 # The app, at http://localhost:5173. It uses the contracts on testnet.
-web: node_modules $(TESTCHAIN)
+web: node_modules
 	npm run dev -w web
 
 # The app as static files in web/dist, for any web host.
-web-build: node_modules $(TESTCHAIN)
+web-build: node_modules
 	npm run build -w web
 
 # The integration tests run the built contracts.
@@ -27,13 +27,16 @@ test: build node_modules
 	cargo test
 	npm test
 
-# A visitor's story in a real browser, with the built app and testnet.
-browser-test: web-build
+# A supplier, an admin, a clerk and a reviewer, each in a browser of their own,
+# on testnet. A build of its own swaps in test wallets and test domains.
+browser-test: node_modules $(TESTCHAIN)
 	npx playwright install chromium
+	npm run build:test -w web
 	npm run test:browser -w web
 
-# Real payments on testnet, allowed and refused. Creates its own wallets. Rust
-# signs the test domains, so it is built before the first payment.
+# A scripted run on testnet: payments, allowed and refused. One program plays
+# every role, with wallets and test domains of its own. Rust signs the test
+# domains, so it is built before the first payment.
 demo: node_modules
 	cargo build --quiet -p testchain
 	npm start -w demo --silent

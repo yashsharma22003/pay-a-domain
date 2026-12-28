@@ -50,6 +50,7 @@ const EVENT_TYPES: Record<string, CompanyEvent["type"]> = {
 
 /** The address does not lead to an account that this app can vouch for. */
 export class NotACompany extends Error {}
+const NOTHING_HERE = "There is no company account at this address.";
 
 /**
  * Reads a company's rules. Refuses any contract but ours: a link to some other
@@ -57,7 +58,7 @@ export class NotACompany extends Error {}
  */
 export async function readCompany(root: Root, account: string): Promise<CompanyRecord> {
   if ((await wasmHash(account)) !== deployment.accountWasmHash) {
-    throw new NotACompany("There is no company account at this address.");
+    throw new NotACompany(NOTHING_HERE);
   }
   const ask = async (contract: string, method: string, ...args: xdr.ScVal[]) =>
     scValToNative((await read({ contract, method, args }))!);
@@ -104,6 +105,7 @@ const signerAddress = ([, address]: unknown[]) => String(address);
  * nodes keep events no longer than that.
  */
 export async function companyHistory(root: Root, account: string): Promise<CompanyEvent[]> {
+  if (!StrKey.isValidContract(account)) throw new NotACompany(NOTHING_HERE);
   const about = address(account).toXdr("base64");
   const events = await allEvents(deployment.payeePolicies[root], ["*", about, "*"]);
   return events.flatMap((event) => {

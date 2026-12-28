@@ -6,7 +6,7 @@
 
 ![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
-Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **No real domain has published a payment record yet**, so the payments below use test domains. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
+Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **No real domain has published a payment record yet**, so every payment so far went to a test domain. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
 
 ## Why believe it
 
@@ -31,21 +31,30 @@ Business email compromise cost its victims [over $3 billion in 2025](https://the
 
 ## How to run
 
-You need Node 22.18 or later, `make`, and Rust installed with [rustup](https://rustup.rs), which picks the right version by itself. There are no environment variables to set and no wallet to bring. This one command runs the whole story on testnet, with two payments made and six refused. It takes about five minutes the first time:
+The app is live, so nothing has to be installed. It has a page for each person, and each uses their own [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter), set to Test Net:
 
-```sh
-make demo
-```
+| Who | Where they start | What they do |
+|---|---|---|
+| Supplier | [Get paid at your domain](https://yashsharma22003.github.io/pay-a-domain/#/get-paid) | Checks the domain, adds the DNS record, puts the proof on Stellar |
+| Admin | [Open a company account](https://yashsharma22003.github.io/pay-a-domain/#/open) | Names the clerks and the daily limit, adds money, approves domains, stops a changed address |
+| Clerk | The link from the admin | Pays an approved domain |
+| Reviewer | The same link, without a wallet | Sees the suppliers, payments, limits and people, read from the ledger |
 
-It prints a link for every transaction. The app needs nothing more:
+One person can try this with two browser profiles, each with its own wallet. The pages can fetch test XLM. Test USDC comes from [Circle's faucet](https://faucet.circle.com). [docs/journeys.md](docs/journeys.md) describes each role's steps and says which of them have been run, and how.
+
+To see whether a company could be paid this way, [check its domain](https://yashsharma22003.github.io/pay-a-domain/#/check/paypal.com). A contract on testnet checks the live signatures while you wait. It needs no wallet and sends no transaction.
+
+To run the app on your computer you need Node 22.18 or later and `make`:
 
 ```sh
 make web        # http://localhost:5173
 ```
 
-Press "Open a test company", approve the supplier and pay it. Then try what the email on the right asks for, or change the supplier's wallet and stop the payment before it can be made.
+A scripted run on testnet makes two payments and has six others refused, with a link for each transaction. One program plays every role, with test domains, so it shows what the contracts do and not what a person would. It needs Rust, installed with [rustup](https://rustup.rs), and about five minutes the first time:
 
-The app can also say whether any real company could be paid this way. Open http://localhost:5173/#/check/paypal.com or enter another domain. A contract on testnet checks the domain's live signatures while you wait, and the page shows what is still missing. It needs no wallet and sends no transaction.
+```sh
+make demo
+```
 
 To check the code, you need [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30:
 
@@ -54,7 +63,7 @@ make test                           # includes a real .com chain recorded on 202
 make fuzz                           # a longer random-input run
 make budget                         # measures one proof in the built contract
 make compare                        # the build is the same Wasm that runs on testnet
-make browser-test                   # plays the app's story in Chromium, on testnet
+make browser-test                   # four people in four browsers, on testnet
 make coverage                       # lines of the verifier and registry that tests reach
 scripts/test-live.sh cloudflare.com # fetches a chain now and verifies it now
 ```
@@ -93,11 +102,9 @@ It reads the domains' DNS every two minutes, submits a new record as soon as it 
 
 The change may be real, or someone may have broken into the supplier's DNS. The signatures look the same, so a person has to decide, and the waiting period gives them the time.
 
-- **The app** shows the old address, the new one and the time left, with a button to stop paying the domain.
+- **The company's page** shows the old address, the new one and the time left. Admins get a button to stop paying the domain.
 - **The watcher** prints the same warning. Add `WEBHOOK=https://...` to have it posted to a chat tool such as Slack. It also warns if someone else submitted the change.
 - **Stopping** takes the admins' signatures and works at once. If they approve the domain again later, the wait starts over.
-
-![The app warns that a supplier changed its address](docs/images/changed.png)
 
 Other contracts can ask the registry too. [Pay domains from your own contract](docs/integrate.md) is a one-page guide, with a working [example](examples/grant-payout/src/lib.rs) that pays grants to domains.
 
@@ -107,15 +114,16 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 
 | Part | Status |
 |---|---|
-| Contracts, transactions and refusals | Real, on testnet. The refused payments were signed, sent and stopped by the account |
+| Contracts, transactions and refusals | Real, on testnet. The refused payments of the scripted run were signed, sent and stopped by the account |
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
-| "Can this domain be paid?" page | Real. Contracts on testnet check live DNS signatures, in simulated calls that leave no transaction |
-| Watcher | Real proofs and warnings on testnet for test domains. On real domains it has only met ones without a record so far |
+| The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger |
+| Varial wallet | Run with the real extension, built from its public source: opening an account, adding money, approving `cloudflare.com`, and a clerk's payment to a bare address that was refused. A payment that succeeds needs a domain with a record |
 | Payment record on a real domain | **Not shown yet.** The registry that trusts the real DNS root is deployed, and still empty |
-| `.test` domains | Stand-ins, signed with test keys that are in this repository. Anyone can sign for them, so they prove nothing about real domains |
-| TESTUSD | A test token this project issues. The account works with any Stellar token |
-| Waiting period | 60 seconds here, so that a demo can show it. A company would use a day or more |
-| [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter) as the clerk | Built, but tested only with a simulated extension |
+| Waiting period | **60 seconds.** A company would use a day or more |
+| Watcher | Real proofs and warnings on testnet for test domains. On real domains it has only met ones without a record so far |
+| `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
+
+[docs/not-yet-real.md](docs/not-yet-real.md) lists what each open point needs, and what a company would still miss.
 
 ## On testnet
 
@@ -130,7 +138,7 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 
 Both registries run the same Wasm. Only the root key given at deployment differs, and it cannot be changed later.
 
-One run of `make demo`, in order:
+One scripted run of `make demo` with test domains, in order:
 
 | Step | Result | Transaction |
 |---|---|---|
@@ -172,7 +180,7 @@ Turn on DNSSEC at your DNS provider, add the record from step 1, and run:
 make demo-live DOMAIN=example.com
 ```
 
-It reads the record from live DNS, proves it on the real registry and pays it 100 test XLM. The app does the same: choose "Try it with a real domain you own". `npm start -w prover -- example.com` only fetches the proof and prints it.
+It reads the record from live DNS, proves it on the real registry and pays it 100 test XLM. In the app, the [supplier's page](https://yashsharma22003.github.io/pay-a-domain/#/get-paid) does the same with your own wallet. `npm start -w prover -- example.com` only fetches the proof and prints it.
 
 To deploy your own copy and prove a test domain:
 
@@ -194,8 +202,8 @@ scripts/submit-chain.sh demo chain.json
 - `contracts/common`: connects the library to Stellar's built-in SHA-256 and P-256.
 - `crates/testchain`: signs complete chains with test keys.
 - `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and puts it in signing order. It does not check signatures; the library does.
-- `client`: TypeScript code that the app and the demo share: opening an account, submitting proofs, paying.
-- `web`: the app. Its keys are created in the browser and hold only test money. The pattern beside a payment is drawn from the address, one strand for each checked signature. It is decoration, and nothing relies on it.
+- `client`: TypeScript code that the app and the demo share: opening an account, reading a company from the ledger, submitting proofs, paying.
+- `web`: the app. It holds no keys: every signature comes from the visitor's wallet. The pattern beside a payment is drawn from the address, one strand for each checked signature. It is decoration, and nothing relies on it.
 - `demo`: the commands above, and the watcher. `.github/workflows/renew.yml` runs it on a schedule to keep a domain's proof valid. It asks for every two hours, and GitHub has started it every five to seven.
 - `examples/grant-payout`: a contract that pays domains, for others to copy.
 - `integration-tests`: the contracts together, as built for release.
@@ -206,18 +214,21 @@ scripts/submit-chain.sh demo chain.json
 - Payments run through the release builds of the policy and the account. Tests check the exact reason for each refusal, and try to get around the policy: other rules, missing signatures, other token calls, removing the policy.
 - Real chains for 51 signed domains, recorded from DNS, are checked by this library and by a second verifier built on [hickory-proto](https://crates.io/crates/hickory-proto). Both accept the same 34. The other 17 are signed with an RSA key too small for this library, and it refuses all of them.
 - Tests reach 98.8% of the lines of the verifier and the registry (`make coverage`).
-- The app's main story runs in a real browser against testnet: a payment, a refused scam, and a changed address that is stopped in time.
+- A supplier, an admin, a clerk and a reviewer use the app in four separate browsers, on testnet. The supplier proves a domain, the admin approves it, the clerk pays, a scam address is refused, and a changed address is stopped in time. This test replaces the wallet extension and DNS with stand-ins, which are not in the published app.
 - Random damage: the parser must account for every byte it accepts, no change survives without the keys, and any damaged chain that is still accepted must mean the same thing to the second verifier.
 
 ## Limits
 
 - The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
-- A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app only knows a supplier's earlier address if it saw it in the same browser. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
+- A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app finds a supplier's earlier address on the ledger, and only if it was used in the last seven days. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
 - The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one. Until then, the old address can still be paid while its old signature is valid. The watcher shortens this to minutes for as long as someone runs it.
 - Deleting the record does not stop payments while its old signature is valid, because the registry has no proof that a record is gone. Publishing `addr=none` does.
 - It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
 - **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck).
 - **If the registry stops accepting proofs, money in the accounts is stuck** after at most seven days. That has a likely date. The root signs with RSA-2048 today, and that is the only RSA size the verifier accepts. ICANN [plans](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) to cut one of the root's keys to 1536 bits early in its next key change, and [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The registry on testnet would then refuse every real domain. The plan is not final.
+- The app reads suppliers and payments from the public node's last seven days. Older ones are on Stellar's explorers. A domain approved earlier can still be paid.
+- The app works for accounts with one admin. The contract supports several, but the page collects one signature. It works with Varial only, so signing needs a computer.
+- The daily limit is set when the account is opened and cannot be changed.
 - The DNS root and the operators of top-level domains are trusted.
 - Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
 - Only P-256 (algorithm 13) and RSA-2048 with exponent 65537 (algorithm 8). Domains whose top-level domain signs with a smaller RSA key are refused. On 23 December 2026 that included `.org`, `.io`, `.de` and `.xyz`; `.com`, `.net`, `.in`, `.online`, `.nl` and `.ch` work.

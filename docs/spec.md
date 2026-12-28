@@ -22,7 +22,7 @@ The proof is the domain's own DNSSEC signatures, checked inside a Stellar contra
 4. The app fetches the signature chain and submits it to the Registry contract, which checks it and stores the address. Anyone may submit a proof, because a proof is either valid or not.
 5. The clerk signs a normal USDC transfer. The account's policy checks the recipient against the Registry and allows or refuses it.
 
-Steps 4 and 5 are separate transactions. The app hides this.
+Steps 4 and 5 are separate transactions, so the clerk may sign up to three times for a first payment: the proof, the link to the account, and the payment.
 
 ## 3. Components
 
@@ -36,7 +36,7 @@ Steps 4 and 5 are separate transactions. The app hides this.
 | `prover` | TypeScript library and CLI: fetches the chain, puts it in signing order | Node 22 |
 | `client` | TypeScript library: opens an account, submits proofs, pays. Shared by the next two | JS SDK 17 |
 | `demo` | Scripts: allowed and refused payments on testnet, and the watcher (section 12) | Node 22 |
-| `web` | Two pages: pay a domain, then the fake wallet-change attack; and check whether any real domain could be paid (section 12) | React, Varial's SDK. Test domains are signed in the browser by `testchain`, compiled to Wasm |
+| `web` | A page for each role: supplier, admin, clerk and reviewer, and a check of any domain (section 12). [journeys.md](journeys.md) has the steps | React, Varial's SDK |
 | `examples/grant-payout` | Example contract that pays domains, with a guide in `docs/integrate.md` | Soroban SDK 30 |
 
 `registry` and `payee-policy` use different SDK versions, so they are separate crates that talk through a small client interface. Contracts built with SDK 28 run on Protocol 30, as the testnet deployment shows.
@@ -225,7 +225,7 @@ Everything except the last proof is built and tested without a domain. Adding th
 - The anchor is set in the constructor and no function can change it, so a test root cannot be switched on in the real registry. `anchors()` returns it, so anyone can check which root a registry trusts.
 - The release build has no test feature, no alternative record name and no bypass. `scripts/deploy-testnet.sh` creates both registries from the same Wasm.
 - Each `payee-policy` is tied to one registry when it is deployed. There is one for each registry, also from the same Wasm.
-- The web app labels the demo registry "test root" wherever it shows a proof.
+- The app uses only the real registry. Its browser test runs a separate build on the demo registry, where `testchain`, compiled to Wasm, signs the domains.
 
 **What stands in for the domain**
 
@@ -247,7 +247,7 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 
 ## 11. Making it easy to judge
 
-- `make demo` runs with no wallet and no domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
+- `make demo` is a scripted run with no wallet and no real domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
 - `make demo-live DOMAIN=...` proves and pays any supported domain that has the record.
 - Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks several times a day through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
@@ -263,7 +263,7 @@ None of these changes a deployed contract.
 - A watcher that has just started has nothing to compare with. With `ACCOUNT`, it warns about every address that is still in its waiting period.
 - Each warning names the domain, the old and the new address, and when the account can pay the new one. It is given once. With `WEBHOOK` it is also posted as `{"text": "..."}`, and tried again each round until it is accepted.
 - The app shows the same, and an admin can stop the domain there. That calls `remove_domain`, which works at once and restarts the wait if the domain is approved again.
-- The app remembers old addresses in the browser. The policy stores no list of them, so on another computer a change looks like a new supplier's address: the wait is shown, the old address is not.
+- The app finds the old address in the account's events on the ledger, so every browser shows the same. Public nodes keep events for seven days. After that a change looks like a new supplier's address: the wait is shown, the old address is not.
 - **It is only a warning.** If nobody reads it in time, the new address gets paid.
 
 **Watcher.** The registry cannot see DNS, so after a supplier changes its record someone has to submit the new one. `make watch DOMAINS="..." [ACCOUNT=C...]` does that.
@@ -277,6 +277,10 @@ None of these changes a deployed contract.
 **Check page.** `#/check/<domain>` in the app says whether any real domain could be paid.
 - The browser fetches the domain's signatures, and the `probe` contract on testnet checks the first five steps in a simulated call. If there is a payment record, the real registry checks all six the same way. No transaction is sent, so no wallet is needed.
 - The answers are: ready, record missing, record wrong, DNS not signed, key not supported, signatures broken. Each says what to do next, with the exact record to add.
+
+**A page for each role.** The first app let one visitor play the admin, the clerk, the supplier and the thief, with keys it made itself. Now every role brings a wallet and uses a page of its own.
+- `#/company/<account>` reads the rules from the contracts and the history from events, so a link is enough for a colleague and a reviewer needs no wallet. It shows only accounts with this project's Wasm, payee policy and spending limit, because another contract could claim anything.
+- A wallet that returns a transaction other than the one it was given is refused.
 
 **Example contract.** `examples/grant-payout` stores grants by domain and calls `resolve` when it pays. It copies the registry's interface instead of depending on this repository, because that is what an outside project would do.
 

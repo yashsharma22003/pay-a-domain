@@ -28,7 +28,7 @@ export function Header({ children }: { children?: ReactNode }) {
 
 /** Asks for a wallet where one is needed, and says why. */
 export function ConnectWallet({ why, primary = true }: { why?: string; primary?: boolean }) {
-  const { signer, connect, connecting, error } = useWallet();
+  const { signer, connect, connecting, error, missing } = useWallet();
   if (signer) return null;
   return (
     <div className="connect">
@@ -43,7 +43,12 @@ export function ConnectWallet({ why, primary = true }: { why?: string; primary?:
       </button>
       {error && (
         <p role="alert">
-          {error} <a href={WALLET_SITE}>Get the wallet</a>
+          {error}{" "}
+          {missing && (
+            <>
+              <a href={WALLET_SITE}>Get it</a>, or use a computer if this is a phone.
+            </>
+          )}
         </p>
       )}
     </div>

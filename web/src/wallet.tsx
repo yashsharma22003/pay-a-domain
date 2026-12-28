@@ -15,6 +15,8 @@ const CONNECTED = "pay-a-domain/connected";
 interface Wallet {
   signer: Signer | undefined;
   error: string | undefined;
+  /** There is no wallet in this browser. */
+  missing: boolean;
   connecting: boolean;
   connect(): Promise<void>;
   disconnect(): void;
@@ -29,12 +31,16 @@ export function useWallet(): Wallet {
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string>();
   const [error, setError] = useState<string>();
+  const [missing, setMissing] = useState(false);
   const [connecting, setConnecting] = useState(false);
 
   const connect = useCallback(async () => {
     setConnecting(true);
     setError(undefined);
     try {
+      const { isConnected: installed } = await isConnected();
+      setMissing(!installed);
+      if (!installed) throw new Error("There is no Varial wallet in this browser.");
       setAddress(await askForAddress());
       localStorage.setItem(CONNECTED, "yes");
     } catch (cause) {
@@ -71,7 +77,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [connected]);
 
   const signer = useMemo(() => (address === undefined ? undefined : signerFor(address)), [address]);
-  const wallet = { signer, error, connecting, connect, disconnect };
+  const wallet = { signer, error, missing, connecting, connect, disconnect };
   return <WalletContext value={wallet}>{children}</WalletContext>;
 }
 
@@ -79,8 +85,6 @@ const WRONG_NETWORK = "Switch the wallet to Test Net, then connect it again.";
 
 /** Throws what the visitor should do instead. */
 async function askForAddress(): Promise<string> {
-  const { isConnected: installed } = await isConnected();
-  if (!installed) throw new Error("There is no Varial wallet in this browser.");
   const access = await requestAccess();
   if (access.error) throw new Error("The wallet did not share its address.");
   const { networkPassphrase } = await getNetwork();
