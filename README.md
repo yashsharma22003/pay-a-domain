@@ -174,13 +174,7 @@ Other transactions:
 
 ## Pay your own domain
 
-Turn on DNSSEC at your DNS provider, add the record from step 1, and run:
-
-```sh
-make demo-live DOMAIN=example.com
-```
-
-It reads the record from live DNS, proves it on the real registry and pays it 100 test XLM. In the app, the [supplier's page](https://yashsharma22003.github.io/pay-a-domain/#/get-paid) does the same with your own wallet. `npm start -w prover -- example.com` only fetches the proof and prints it.
+Turn on DNSSEC at your DNS provider and open the [supplier's page](https://yashsharma22003.github.io/pay-a-domain/#/get-paid). It shows the record to add and puts the proof on Stellar with your own wallet. A company can then approve and pay the domain. `npm start -w prover -- example.com` only fetches the proof and prints it.
 
 To deploy your own copy and prove a test domain:
 

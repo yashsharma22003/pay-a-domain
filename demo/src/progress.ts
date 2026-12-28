@@ -8,7 +8,7 @@ export function report(step: string, outcome: string, hash: string) {
 
 /** Lets the waiting period pass, and a little more for slow ledgers. */
 export async function wait() {
-  const seconds = Number(deployment.waitingPeriod);
+  const seconds = Number(deployment.waitingPeriods.demo);
   console.log(`Waiting ${seconds} seconds, the time to notice a mistake...`);
   await sleep((seconds + 10) * 1000);
 }

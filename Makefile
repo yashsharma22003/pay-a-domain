@@ -1,6 +1,6 @@
 WASM := target/wasm32v1-none/release
 
-.PHONY: build web web-build test browser-test demo demo-live watch fuzz budget compare coverage lint check
+.PHONY: build web web-build test browser-test demo watch fuzz budget compare coverage lint check
 
 build:
 	stellar contract build
@@ -40,11 +40,6 @@ browser-test: node_modules $(TESTCHAIN)
 demo: node_modules
 	cargo build --quiet -p testchain
 	npm start -w demo --silent
-
-# Pays a real domain that has published a payment record:
-# make demo-live DOMAIN=example.com
-demo-live: node_modules
-	npm run live -w demo --silent -- $(DOMAIN)
 
 # Submits every change in the domains' DNS to the registry, until stopped:
 # make watch DOMAINS="acme.com other.net" ACCOUNT=C...

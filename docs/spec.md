@@ -242,13 +242,12 @@ These do not prove that a `_stellar-pay` record on a real domain passes end to e
 **When the domain arrives**
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
 2. Use the `payee-policy` tied to the real registry. It is already deployed; the demo policy keeps using the demo registry.
-3. Run `make demo-live DOMAIN=...`. It fetches the chain, proves it on the real registry and pays the domain.
+3. Prove the domain on the supplier's page, then approve and pay it from a company account, each with its own wallet.
 4. Put the domain and the transaction hash in the README, and point the scheduled job at the domain.
 
 ## 11. Making it easy to judge
 
 - `make demo` is a scripted run with no wallet and no real domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
-- `make demo-live DOMAIN=...` proves and pays any supported domain that has the record.
 - Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks several times a day through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
 - README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
 - README says the code is unaudited and testnet only.

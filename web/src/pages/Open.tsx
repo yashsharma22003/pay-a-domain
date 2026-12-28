@@ -13,7 +13,7 @@ import { useWallet } from "../wallet.tsx";
 const CURRENCIES = { USDC, XLM: Asset.native() };
 type Currency = keyof typeof CURRENCIES;
 
-const WAIT = duration(Number(deployment.waitingPeriod) * 1000);
+const WAIT = duration(Number(deployment.waitingPeriods[ROOT]) * 1000);
 
 /** The admin's first step. The rules set here are kept by the contract. */
 export function OpenPage() {
