@@ -16,6 +16,16 @@ export function publishedAddress(steps: Signed[], network = "testnet"): string |
   return /addr=([GC][A-Z2-7]{55}|none)/.exec(record ?? "")?.[1];
 }
 
+/**
+ * Whether spaces, tabs or quotes surround the record's text. They often come
+ * along when it is copied, many DNS pages do not show them, and the registry
+ * refuses the record because of them.
+ */
+export function hasStrayCharacters(steps: Signed[]): boolean {
+  const text = Buffer.from(steps.at(-1)?.data ?? "", "hex").toString("latin1");
+  return /[ \t\r\n"']v=sp1;/.test(text) || /addr=(?:[GC][A-Z2-7]{55}|none)[ \t\r\n"']/.test(text);
+}
+
 /** Unix time at which the first signature of a chain expires. */
 export function expiresAt(steps: Signed[]): number {
   const EXPIRATION = 8; // offset in RRSIG data

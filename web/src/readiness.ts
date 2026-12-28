@@ -4,6 +4,7 @@ import {
   ChainError,
   fetchPaymentStep,
   fetchZoneSteps,
+  hasStrayCharacters,
   publishedAddress,
 } from "prover";
 import { ask, unixTime } from "./dns.ts";
@@ -61,7 +62,11 @@ export async function readinessOf(domain: string): Promise<Readiness> {
   const refused = await previewProof("real", steps);
   // Someone else submitted a newer record a moment ago, so this one is fine.
   if (refused !== undefined && refused !== "OlderThanCurrent") {
-    return { status: "bad record", problem: RECORD_PROBLEMS[refused] ?? refused };
+    const problem =
+      refused === "InvalidPayment" && hasStrayCharacters(steps)
+        ? "There is a space, tab or quotation mark before or after its text, which the DNS provider may not show. Clear the field and type or paste the text again."
+        : (RECORD_PROBLEMS[refused] ?? refused);
+    return { status: "bad record", problem };
   }
   return { status: "ready", address: publishedAddress(steps) ?? "none" };
 }

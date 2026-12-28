@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expiresAt, publishedAddress } from "../src/payment.ts";
+import { expiresAt, hasStrayCharacters, publishedAddress } from "../src/payment.ts";
 
 const ACCOUNT = `G${"A".repeat(55)}`;
 const WALLET = `C${"B".repeat(55)}`;
@@ -20,6 +20,15 @@ test("the address is read from the record for the right network", () => {
   assert.equal(publishedAddress([step(9, "v=sp1; net=testnet; addr=none")]), "none");
   assert.equal(publishedAddress([step(9, `v=sp1; net=public; addr=${WALLET}`)]), undefined);
   assert.equal(publishedAddress([step(9, "hello")]), undefined);
+});
+
+test("characters that came along when the text was copied are noticed", () => {
+  const good = `v=sp1; net=testnet; addr=${ACCOUNT}`;
+  assert.equal(hasStrayCharacters([step(9, good, good)]), false);
+  assert.equal(hasStrayCharacters([step(9, "v=sp1;net=testnet")]), false);
+  for (const bad of [`\t${good}`, ` ${good}`, `${good} `, `"${good}"`]) {
+    assert.equal(hasStrayCharacters([step(9, bad)]), true, JSON.stringify(bad));
+  }
 });
 
 test("a chain expires with its first signature", () => {

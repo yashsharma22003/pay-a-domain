@@ -82,7 +82,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return <WalletContext value={wallet}>{children}</WalletContext>;
 }
 
-const WRONG_NETWORK = "Switch the wallet to Test Net, then connect it again.";
+const WRONG_NETWORK = "The wallet is on another network. In Varial, open Settings, then Network, and choose Test Net. Then connect it again.";
 
 /** Throws what the visitor should do instead. */
 async function askForAddress(): Promise<string> {
