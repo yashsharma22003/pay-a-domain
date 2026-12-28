@@ -8,7 +8,8 @@ import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { NETWORK, type Signer } from "client";
 import { explain } from "./text.ts";
 
-export const WALLET_SITE = "https://www.varial.app";
+/** The extension by the Stellar Development Foundation. varial.app is somebody else. */
+export const WALLET_SITE = "https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk";
 /** Remembers only that the visitor connected, so that a reload stays connected. */
 const CONNECTED = "pay-a-domain/connected";
 
