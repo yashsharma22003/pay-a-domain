@@ -1,7 +1,7 @@
 /** A company's account on testnet: its domains, proofs and payments. */
 import {
   Address,
-  type Asset,
+  Asset,
   Networks,
   Operation,
   scValToNative,
@@ -30,9 +30,11 @@ export type Root = "demo" | "real";
 /** Test dollars and other Stellar assets have seven decimals. */
 export const UNIT = 10_000_000n;
 
-/** Payments of a day, in units of 1/10,000,000. */
-const DAILY_LIMIT = 500n * UNIT;
-const LEDGERS_PER_DAY = 17_280;
+/** The dollar that Circle issues on testnet. https://faucet.circle.com gives some away. */
+export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+
+/** At about five seconds each. */
+export const LEDGERS_PER_DAY = 17_280;
 
 /** From `Error` in contracts/payee-policy, and OpenZeppelin's spending limit. */
 const REASONS = {
@@ -90,16 +92,23 @@ export interface CompanyInit {
   root: Root;
   account: string;
   token: string;
-  admin: Signer;
-  clerk: Signer;
+  /** Who acts for the company here. A person has one role, or none. */
+  admin?: Signer | undefined;
+  clerk?: Signer | undefined;
+}
+
+export interface Opening {
+  clerks: string[];
+  asset: Asset;
+  /** The most the clerks can pay in a day, in units of 1/10,000,000. */
+  dailyLimit: bigint;
 }
 
 /** Creates the account. Its rules are fixed by the contract's constructor. */
 export async function openAccount(
   root: Root,
   admin: Signer,
-  clerk: string,
-  asset: Asset,
+  { clerks, asset, dailyLimit }: Opening,
 ): Promise<string> {
   const contracts = struct({
     payee_policy: address(deployment.payeePolicies[root]),
@@ -108,7 +117,7 @@ export async function openAccount(
   });
   const limit = struct({
     period_ledgers: u32(LEDGERS_PER_DAY),
-    spending_limit: i128(DAILY_LIMIT),
+    spending_limit: i128(dailyLimit),
   });
   const { result } = await send(
     admin,
@@ -118,7 +127,7 @@ export async function openAccount(
       salt: crypto.getRandomValues(new Uint8Array(32)),
       constructorArgs: [
         list(delegated(admin.address)),
-        list(delegated(clerk)),
+        list(...clerks.map(delegated)),
         contracts,
         limit,
       ],
@@ -231,8 +240,8 @@ export class Company {
   readonly account: string;
   readonly token: string;
   readonly #policy: string;
-  readonly #admin: Signer;
-  readonly #clerk: Signer;
+  readonly #admin: Signer | undefined;
+  readonly #clerk: Signer | undefined;
   /**
    * Lets later refusals be put on the ledger. See `sendRefused`. Only between
    * G-accounts: a contract keeps its tokens in another kind of ledger entry.
@@ -257,6 +266,16 @@ export class Company {
     return this.#manage("remove_domain", domain);
   }
 
+  /** Lets one more person pay. The limit is for all clerks together. */
+  addClerk(clerk: string): Promise<Receipt> {
+    return this.#manageAccount("add_signer", u32(RULE.pay), delegated(clerk));
+  }
+
+  /** Takes effect at once. The account needs at least one clerk. */
+  removeClerk(signerId: number): Promise<Receipt> {
+    return this.#manageAccount("remove_signer", u32(RULE.pay), u32(signerId));
+  }
+
   link(sender: Signer, domain: string): Promise<Receipt> {
     return link(this.root, sender, this.account, domain);
   }
@@ -275,6 +294,7 @@ export class Company {
    * they may go there. Nothing here checks first.
    */
   async pay(to: string, amount: bigint): Promise<Payment> {
+    const clerk = present(this.#clerk, "clerk");
     const acting = { account: this.account, rule: RULE.pay };
     const call = {
       contract: this.token,
@@ -282,7 +302,7 @@ export class Company {
       args: [address(this.account), address(to), i128(amount)],
     };
     try {
-      const { hash, resources } = await invoke(this.#clerk, call, acting);
+      const { hash, resources } = await invoke(clerk, call, acting);
       if (isAccount(to)) this.#lastAllowed = { resources, recipient: to };
       return { allowed: true, hash };
     } catch (error) {
@@ -290,7 +310,7 @@ export class Company {
       const reason = this.#reason(error.events);
       if (reason === undefined) throw error;
       if (this.#lastAllowed === undefined || !isAccount(to)) return { allowed: false, reason };
-      const { hash, events } = await sendRefused(this.#clerk, call, acting, this.#lastAllowed, to);
+      const { hash, events } = await sendRefused(clerk, call, acting, this.#lastAllowed, to);
       // The ledger has the last word on why.
       const onLedger = this.#reason(events);
       if (onLedger === undefined) throw new Error(`${hash} failed for another reason`);
@@ -305,11 +325,22 @@ export class Company {
   }
 
   #manage(method: string, domain: string): Promise<Receipt> {
-    return invoke(this.#admin, policyCall(this.root, method, this.account, domain), {
-      account: this.account,
-      rule: RULE.manageDomains,
-    });
+    const call = policyCall(this.root, method, this.account, domain);
+    return this.#asAdmin(call, RULE.manageDomains);
   }
+
+  #manageAccount(method: string, ...args: xdr.ScVal[]): Promise<Receipt> {
+    return this.#asAdmin({ contract: this.account, method, args }, RULE.manageAccount);
+  }
+
+  #asAdmin(call: Call, rule: number): Promise<Receipt> {
+    return invoke(present(this.#admin, "admin"), call, { account: this.account, rule });
+  }
+}
+
+function present(signer: Signer | undefined, role: string): Signer {
+  if (signer === undefined) throw new Error(`Only the company's ${role} can do this`);
+  return signer;
 }
 
 const isAccount = (address: string) => address.startsWith("G");

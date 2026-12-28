@@ -1,8 +1,8 @@
 import { REFUSALS, transactionUrl } from "../text.ts";
-import type { Entry } from "../useCompany.ts";
+import type { Attempt } from "../useCompany.ts";
 
 /** The account's answer to the last payment, stamped on the slip. */
-export function Stamp({ entry: { payment } }: { entry: Entry }) {
+export function Stamp({ attempt: { payment } }: { attempt: Attempt }) {
   return (
     <div className="answer" role="status" data-refused={!payment.allowed || undefined}>
       <strong className="stamp">{payment.allowed ? "Paid" : "Refused"}</strong>
@@ -13,7 +13,7 @@ export function Stamp({ entry: { payment } }: { entry: Entry }) {
         {payment.hash ? (
           <a href={transactionUrl(payment.hash)}>See it on Stellar</a>
         ) : (
-          "It was stopped before it was sent."
+          "The account said so in a preview, so nothing was sent."
         )}
       </p>
     </div>

@@ -2,12 +2,11 @@
 import { previewKeys, previewProof, type ProofError, type SignedStep } from "client";
 import {
   ChainError,
-  dohLookup,
   fetchPaymentStep,
   fetchZoneSteps,
   publishedAddress,
 } from "prover";
-import { RESOLVER, unixTime } from "./chains.ts";
+import { ask, unixTime } from "./dns.ts";
 
 export type Readiness =
   /** Its DNS is not signed, or there is no such domain. */
@@ -34,17 +33,16 @@ const RECORD_PROBLEMS: Partial<Record<ProofError, string>> = {
  * Sends no transaction, so it needs no wallet.
  */
 export async function readinessOf(domain: string): Promise<Readiness> {
-  const lookup = dohLookup(RESOLVER);
   const now = unixTime();
   let zone;
   try {
-    zone = await fetchZoneSteps(domain, lookup, now);
+    zone = await fetchZoneSteps(domain, ask, now);
   } catch (error) {
     return explain(error, domain);
   }
   const [keysRefused, record] = await Promise.all([
     previewKeys(zone.sets),
-    fetchPaymentStep(domain, zone.keyTags, lookup, now).catch((error: unknown) => {
+    fetchPaymentStep(domain, zone.keyTags, ask, now).catch((error: unknown) => {
       if (error instanceof ChainError) return error;
       throw error;
     }),

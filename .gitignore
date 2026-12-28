@@ -7,3 +7,4 @@ dist/
 .stellar/
 .DS_Store
 test_snapshots/
+dist-test/

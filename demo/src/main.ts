@@ -36,7 +36,11 @@ const [admin, clerk, anyone] = [keySigner(adminKey), keySigner(clerkKey), keySig
 const dollar = new Asset("TESTUSD", anyone.address);
 const [token, account] = await Promise.all([
   issue(anyone, dollar),
-  openAccount("demo", admin, clerk.address, dollar),
+  openAccount("demo", admin, {
+    clerks: [clerk.address],
+    asset: dollar,
+    dailyLimit: 500n * UNIT,
+  }),
   sendClassic(
     [supplier, supplierNew, thief].map((key) =>
       Operation.changeTrust({ asset: dollar, source: key.publicKey() }),

@@ -1,34 +1,5 @@
 import { type CSSProperties, Fragment, type ReactNode, useMemo } from "react";
-import { deployment, type Root } from "client";
 import { signature } from "../guilloche.ts";
-import { contractUrl, transactionUrl } from "../text.ts";
-
-interface ProofProps {
-  domain: string;
-  address: string;
-  root: Root;
-  proven: boolean;
-  /** The proof, if it was made on this page. */
-  transaction?: string;
-}
-
-/** The signatures behind the domain on the payment slip. */
-export function Proof({ domain, address, root, proven, transaction }: ProofProps) {
-  return (
-    <Signatures domain={domain} address={address} signed={proven ? 6 : 0}>
-      {proven ? (
-        <>
-          Six signatures, checked by a contract{" "}
-          <a href={transaction ? transactionUrl(transaction) : contractUrl(deployment.registries[root])}>
-            on Stellar
-          </a>
-        </>
-      ) : (
-        "Six signatures to check"
-      )}
-    </Signatures>
-  );
-}
 
 /** The six signed record sets, from the DNS root to the payment record. */
 export function Signatures({

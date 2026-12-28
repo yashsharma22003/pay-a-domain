@@ -15,7 +15,7 @@ import { approve } from "./smart-account.ts";
 import { toHex } from "./values.ts";
 
 export const NETWORK = Networks.TESTNET;
-const server = new rpc.Server("https://soroban-testnet.stellar.org");
+export const server = new rpc.Server("https://soroban-testnet.stellar.org");
 
 /** About five minutes. */
 const APPROVAL_LEDGERS = 60;
@@ -117,7 +117,7 @@ export async function fund(address: string): Promise<void> {
  * The SDK calls every failed look-up a missing account, even without a
  * connection. A second question that always has an answer tells them apart.
  */
-async function accountOf(address: string) {
+export async function accountOf(address: string) {
   try {
     return await server.getAccount(address);
   } catch (error) {
@@ -145,6 +145,12 @@ export async function sendClassic(
   const tx = (await builder(keys[0].publicKey(), operations)).build();
   tx.sign(...keys);
   succeeded(await finish(tx));
+}
+
+/** Sends one classic operation, such as a trustline, from a person's wallet. */
+export async function sendOwn(source: Signer, operation: xdr.Operation): Promise<string> {
+  const tx = (await builder(source.address, [operation])).build();
+  return succeeded(await finish(await source.sign(tx))).txHash;
 }
 
 /** Previews a contract call, approves it, and sends it. */

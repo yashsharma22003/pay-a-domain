@@ -1,12 +1,22 @@
-import { StrKey } from "@stellar/stellar-sdk";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Readiness } from "../readiness.ts";
+import { isAddress } from "../text.ts";
+import { CopyButton } from "./Share.tsx";
+
+interface Props {
+  domain: string;
+  result: Readiness | undefined;
+  /** The connected wallet, which most owners want to be paid at. */
+  wallet: string | undefined;
+}
 
 /** What the owner of a domain has to do, with the exact record to copy. */
-export function RecordToAdd({ domain, result }: { domain: string; result?: Readiness }) {
-  const [address, setAddress] = useState("");
-  const [copied, setCopied] = useState(false);
-  const valid = StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address);
+export function RecordToAdd({ domain, result, wallet }: Props) {
+  const [address, setAddress] = useState(wallet ?? "");
+  useEffect(() => {
+    if (wallet !== undefined) setAddress(wallet);
+  }, [wallet]);
+  const valid = isAddress(address);
   const value = `v=sp1; net=testnet; addr=${valid ? address : "G..."}`;
 
   if (result?.status === "unsupported" && result.by === "ending") {
@@ -46,10 +56,7 @@ export function RecordToAdd({ domain, result }: { domain: string; result?: Readi
         Stellar address to be paid at
         <input
           value={address}
-          onChange={(event) => {
-            setAddress(event.target.value.trim());
-            setCopied(false);
-          }}
+          onChange={(event) => setAddress(event.target.value.trim())}
           placeholder="G... or C..."
           spellCheck={false}
           autoCapitalize="characters"
@@ -58,15 +65,7 @@ export function RecordToAdd({ domain, result }: { domain: string; result?: Readi
         />
         {address !== "" && !valid && <span>This is not a complete Stellar address.</span>}
       </label>
-      <div className="actions">
-        <button
-          type="button"
-          disabled={!valid}
-          onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}
-        >
-          {copied ? "Copied" : "Copy the text"}
-        </button>
-      </div>
+      {valid && <CopyButton text={value} label="Copy the text" />}
       <p className="note">
         This version runs on Stellar’s test network, so use a testnet address. The text{" "}
         <code>addr=none</code> stops all payments.

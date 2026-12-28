@@ -26,7 +26,11 @@ const [adminKey, clerkKey, anyoneKey] = [Keypair.random(), Keypair.random(), Key
 await fundAll(anyoneKey, adminKey, clerkKey);
 const [admin, clerk, anyone] = [keySigner(adminKey), keySigner(clerkKey), keySigner(anyoneKey)];
 const token = Asset.native().contractId(NETWORK);
-const account = await openAccount("real", admin, clerk.address, Asset.native());
+const account = await openAccount("real", admin, {
+  clerks: [clerk.address],
+  asset: Asset.native(),
+  dailyLimit: 500n * UNIT,
+});
 await transfer(anyone, token, account, 1_000n * UNIT);
 const company = new Company({ root: "real", account, token, admin, clerk });
 console.log(`Account ${account} holds 1,000 XLM\n`);

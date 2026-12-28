@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Payee, type Payment, prove, type Reason, type Root, UNIT } from "client";
-import { type Lookup, lookUp } from "./chains.ts";
-import { type Clerk, companyOf, load, openSession, save, type Session, signers } from "./session.ts";
+import {
+  Company,
+  type CompanyEvent,
+  companyHistory,
+  type CompanyRecord,
+  linkedDomain,
+  NotACompany,
+  type Payee,
+  type Payment,
+  prove,
+  readCompany,
+  type Reason,
+  transfer,
+} from "client";
+import { type Lookup, lookUp, ROOT } from "./dns.ts";
+import { explain, units } from "./text.ts";
+import { useAction } from "./useAction.ts";
+import { useWallet } from "./wallet.tsx";
 
-/** One line of the payments list. */
-export interface Entry {
-  id: string;
-  /** What the clerk typed: a domain, or a bare address. */
-  payee: string;
-  address: string;
-  amount: number;
-  payment: Payment;
-}
+export type Role = "admin" | "clerk" | "visitor";
 
 /** What is known about the domain on the payment slip. */
 export interface Supplier {
@@ -19,173 +26,192 @@ export interface Supplier {
   lookup: Lookup;
   /** What the account would do now. */
   onStellar: Payee | Reason;
+  /** The account knows whose address this is. Payments need that. */
+  linked: boolean;
+  /** The address the account knew before this one, if it changed lately. */
+  before: string | undefined;
 }
 
-/** The last address the account had for a domain, and the one before it. */
-export interface Known {
+/** The clerk's last attempt, with the account's answer. */
+export interface Attempt {
   address: string;
-  before?: string;
+  payment: Payment;
 }
 
-export type Company = ReturnType<typeof useCompany>;
+export type CompanyView = ReturnType<typeof useCompany>;
 
-export function useCompany() {
-  const [session, setSession] = useState(() => load<Session>("session"));
-  const [entries, setEntries] = useState(() => load<Entry[]>("payments") ?? []);
-  /** The last proof of each domain made here, by transaction. */
-  const [proofs, setProofs] = useState(() => load<Record<string, string>>("proofs") ?? {});
-  /** Kept here because the ledger does not list a domain's old addresses. */
-  const [known, setKnown] = useState(() => load<Record<string, Known>>("known") ?? {});
+/** How often to look for what others did. */
+const REFRESH_MS = 15_000;
+
+/** One company, as the ledger has it, and what the connected wallet may do. */
+export function useCompany(account: string) {
+  const { signer } = useWallet();
+  const { busy, error, run, say } = useAction();
+  const [record, setRecord] = useState<CompanyRecord>();
+  const [history, setHistory] = useState<CompanyEvent[]>();
+  const [problem, setProblem] = useState<string>();
   const [supplier, setSupplier] = useState<Supplier>();
-  const [balance, setBalance] = useState<bigint>();
-  const [busy, setBusy] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState<Attempt>();
   /** Only the newest look-up may set the supplier. */
   const latest = useRef("");
 
-  useEffect(() => save("session", session), [session]);
-  useEffect(() => save("payments", entries), [entries]);
-  useEffect(() => save("proofs", proofs), [proofs]);
-  useEffect(() => save("known", known), [known]);
-
-  const company = useMemo(() => session && companyOf(session), [session?.account]);
-
-  /** Runs one action at a time and shows what goes wrong. */
-  const run = useCallback(async <T>(label: string, action: () => Promise<T>) => {
-    setBusy(label);
-    setError(undefined);
-    try {
-      return await action();
-    } catch (cause) {
-      console.error(cause);
-      setError(explain(cause));
-      return undefined;
-    } finally {
-      setBusy(undefined);
-    }
-  }, []);
-
-  const refresh = useCallback(
-    async (domain: string, current = session) => {
-      if (current === undefined || company === undefined) return;
-      latest.current = domain;
-      const [lookup, onStellar] = await Promise.all([
-        lookUp(current.root, domain, current.test),
-        company.payee(domain),
-      ]);
-      if (typeof onStellar === "object") {
-        setKnown((all) => ({ ...all, [domain]: remember(all[domain], onStellar.address) }));
-      }
-      if (latest.current === domain) setSupplier({ domain, lookup, onStellar });
-      return { lookup, onStellar };
-    },
-    [session, company],
-  );
+  const refresh = useCallback(async () => {
+    const [record, history] = await Promise.all([
+      readCompany(ROOT, account),
+      companyHistory(ROOT, account),
+    ]);
+    setRecord(record);
+    setHistory(history);
+    setProblem(undefined);
+    return { record, history };
+  }, [account]);
 
   useEffect(() => {
-    company?.balance().then(setBalance, console.error);
-  }, [company, entries]);
+    const load = () =>
+      refresh().catch((cause: unknown) => {
+        console.error(cause);
+        setProblem(explain(cause));
+        // Nothing will change about a wrong address.
+        if (cause instanceof NotACompany) clearInterval(timer);
+      });
+    const timer = setInterval(load, REFRESH_MS);
+    void load();
+    return () => clearInterval(timer);
+  }, [refresh]);
 
-  const open = (root: Root, clerk: Clerk) =>
-    run("Starting", async () => {
-      const opened = await openSession(root, clerk, setBusy);
-      setSession(opened);
-      return opened;
-    });
+  const roles: Role[] = [];
+  // With more admins, each action needs all of their signatures. See People.
+  if (signer && record?.admins.length === 1 && record.admins[0] === signer.address) roles.push("admin");
+  if (signer && record?.clerks.some(({ address }) => address === signer.address)) roles.push("clerk");
 
-  const close = () => {
-    setSession(undefined);
-    setEntries([]);
-    setProofs({});
-    setKnown({});
-    setSupplier(undefined);
-    setBalance(undefined);
-  };
+  const company = useMemo(
+    () =>
+      record && new Company({ root: ROOT, account, token: record.token, admin: signer, clerk: signer }),
+    [account, record?.token, signer],
+  );
 
-  const select = (domain: string) =>
-    run("Reading the domain’s DNS", async () => void (await refresh(domain)));
+  async function look(domain: string): Promise<Supplier> {
+    const [lookup, onStellar, { history }] = await Promise.all([
+      lookUp(domain),
+      company!.payee(domain),
+      refresh(),
+    ]);
+    const address = typeof onStellar === "object" ? onStellar.address : undefined;
+    return {
+      domain,
+      lookup,
+      onStellar,
+      linked: address !== undefined && (await linkedDomain(ROOT, account, address)) !== undefined,
+      before: address && lastOther(history, domain, address),
+    };
+  }
+
+  async function show(domain: string) {
+    latest.current = domain;
+    const found = await look(domain);
+    if (latest.current === domain) setSupplier(found);
+  }
+
+  const select = (domain: string) => run("Reading the domain’s DNS", () => show(domain));
 
   const clear = () => {
     latest.current = "";
     setSupplier(undefined);
   };
 
-  /**
-   * Submits what a domain publishes now, and tells the account about it if
-   * the account has approved the domain.
-   */
-  async function submit(current: Session, domain: string, approval: Promise<boolean>) {
-    const { anyone } = signers(current);
-    const lookup = await lookUp(current.root, domain, current.test);
+  /** What anyone may do: submit the proof, and tell the account about it. */
+  async function bringUpToDate(domain: string) {
+    say("Reading the domain’s DNS");
+    let { lookup, onStellar, linked } = await look(domain);
     if (!("steps" in lookup)) return;
-    setBusy("Stellar is checking the signatures");
-    const [{ hash }, approved] = await Promise.all([
-      prove(current.root, anyone, lookup.steps),
-      approval,
-    ]);
-    setProofs((all) => ({ ...all, [domain]: hash }));
-    if (approved && lookup.status === "published") {
-      setBusy("Telling the account the address");
-      await company!.link(anyone, domain);
+    const published = lookup.status === "published" ? lookup.address : undefined;
+    const proven = typeof onStellar === "object" ? onStellar.address : undefined;
+    if (published !== proven) {
+      say("Sign the proof in your wallet. Stellar then checks the signatures");
+      await prove(ROOT, signer!, lookup.steps);
+      ({ linked } = await look(domain));
+    }
+    if (published !== undefined && !linked) {
+      say("Sign once more, to tell the account whose address this is");
+      await company!.link(signer!, domain);
     }
   }
 
   const approve = (domain: string) =>
-    run("The admin is approving the domain", async () => {
-      // Different people send these, so neither has to wait for the other.
-      await submit(session!, domain, company!.approve(domain).then(() => true));
-      await refresh(domain);
+    run("Sign the approval in your wallet", async () => {
+      await company!.approve(domain);
+      await bringUpToDate(domain);
+      await show(domain);
     });
 
   const stop = (domain: string) =>
-    run("The admin is stopping the domain", async () => {
+    run("Sign in your wallet to stop this domain", async () => {
       await company!.remove(domain);
-      await refresh(domain);
+      await show(domain);
     });
 
   const update = (domain: string) =>
     run("Reading the domain’s DNS", async () => {
-      await submit(session!, domain, Promise.resolve(true));
-      await refresh(domain);
+      await bringUpToDate(domain);
+      await show(domain);
     });
 
-  /** Plays the supplier: changes the test domain's record and submits it. */
-  const publish = (domain: string, address: string) =>
-    run("The supplier is changing its DNS record", async () => {
-      const changed = { ...session!, test: { ...session!.test, [domain]: address } };
-      setSession(changed);
-      const approved = company!.payee(domain).then((payee) => payee !== "DomainNotApproved");
-      await submit(changed, domain, approved);
-      if (latest.current === domain) await refresh(domain, changed);
+  const renew = (domain: string) =>
+    run("Sign the proof in your wallet", async () => {
+      const lookup = await lookUp(domain);
+      if ("steps" in lookup) await prove(ROOT, signer!, lookup.steps);
+      await show(domain);
     });
 
-  const pay = (payee: string, address: string, amount: number) =>
-    run("The account is deciding", async () => {
-      const payment = await company!.pay(address, BigInt(Math.round(amount * 100)) * (UNIT / 100n));
-      const id = crypto.randomUUID();
-      setEntries((all) => [{ id, payee, address, amount, payment }, ...all]);
-      return id;
+  const pay = (address: string, amount: number) =>
+    run("Sign the payment in your wallet. The account then decides", async () => {
+      setAttempt(undefined);
+      setAttempt({ address, payment: await company!.pay(address, units(amount)) });
+      await refresh();
+    });
+
+  const deposit = (amount: number) =>
+    run("Sign the deposit in your wallet", async () => {
+      await transfer(signer!, record!.token, account, units(amount));
+      await refresh();
+    });
+
+  const addClerk = (address: string) =>
+    run("Sign in your wallet to add the clerk", async () => {
+      await company!.addClerk(address);
+      await refresh();
+    });
+
+  const removeClerk = (id: number) =>
+    run("Sign in your wallet to remove the clerk", async () => {
+      await company!.removeClerk(id);
+      await refresh();
     });
 
   return {
-    session, entries, proofs, known, supplier, balance, busy, error,
-    open, close, select, clear, approve, stop, update, publish, pay,
+    account, record, history, problem, roles, supplier, attempt, busy, error,
+    select, clear, approve, stop, update, renew, pay, deposit, addClerk, removeClerk,
+    forget: () => setAttempt(undefined),
+    retry: () => void run("Reading the ledger", refresh),
   };
 }
 
-function remember(last: Known | undefined, address: string): Known {
-  if (last === undefined) return { address };
-  return last.address === address ? last : { address, before: last.address };
+/** Domains that came up in the last week, the newest first. */
+export function domainsOf(history: CompanyEvent[]) {
+  const states = new Map<string, "approved" | "stopped">();
+  for (const { domain, type } of history) {
+    states.delete(domain);
+    states.set(domain, type === "removed" ? "stopped" : "approved");
+  }
+  return [...states].map(([domain, state]) => ({ domain, state })).reverse();
 }
 
-function explain(cause: unknown): string {
-  if (!(cause instanceof Error)) return String(cause);
-  // The Stellar SDK reports a request that got no answer as an AxiosError
-  // without a response.
-  const unanswered = cause.name === "AxiosError" && !("response" in cause && cause.response);
-  if (unanswered || cause.name === "TypeError" || cause.name === "TimeoutError") {
-    return "Could not reach the network. Check your connection and try again.";
-  }
-  // The first line says what happened. The rest is a log for developers.
-  return cause.message.split("\n")[0]!;
+export const paymentsOf = (history: CompanyEvent[]) =>
+  history.filter((event) => event.type === "paid").reverse();
+
+/** The newest address that the account knew for a domain, other than this one. */
+function lastOther(history: CompanyEvent[], domain: string, address: string): string | undefined {
+  const known = history.filter((event) => event.type === "linked" && event.domain === domain);
+  const last = known.findLast((event) => "address" in event && event.address !== address);
+  return last && "address" in last ? last.address : undefined;
 }

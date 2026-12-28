@@ -103,7 +103,8 @@ a {
   text-underline-offset: 0.2em;
 }
 
-button {
+button,
+.button {
   padding: 0.6em 1em;
   font: inherit;
   font-weight: 700;
@@ -116,11 +117,18 @@ button {
   border-radius: 4px;
 }
 
-button:hover:enabled {
+.button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+button:hover:enabled,
+.button:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-button.primary {
+button.primary,
+.button.primary {
   padding: 0.7em 1.2em;
   font-size: 1.1875rem;
   color: var(--paper);
@@ -128,7 +136,8 @@ button.primary {
   border-color: var(--ink);
 }
 
-button.primary:hover:enabled {
+button.primary:hover:enabled,
+.button.primary:hover {
   background: color-mix(in srgb, var(--ink) 86%, white);
 }
 
@@ -158,6 +167,7 @@ button:not(.primary):disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+  align-items: center;
 }
 
 /* The top of the page */
@@ -180,6 +190,20 @@ button:not(.primary):disabled {
   font-weight: 900;
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.network {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.connect,
+.prepare,
+.find {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  width: 100%;
 }
 
 /* The cheque */
@@ -307,6 +331,69 @@ button:not(.primary):disabled {
   align-content: start;
   width: 100%;
   min-height: 9rem;
+}
+
+/* The clerk may be paying the same bill twice. */
+.caution {
+  padding: 0.75rem 1rem;
+  background: var(--yellow);
+}
+
+/* Forms on the cheque paper */
+
+.slip.form {
+  grid-template: "order fields" auto / minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.fields {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  align-content: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fields legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.fields:disabled {
+  opacity: 0.6;
+}
+
+.fields .field {
+  width: 100%;
+}
+
+.choices {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.choices label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-weight: 450;
+}
+
+.field .choices input {
+  width: auto;
+  accent-color: var(--ink);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.inline .field {
+  flex: 1 1 14rem;
 }
 
 /* The pattern of the address */
@@ -563,13 +650,12 @@ button:not(.primary):disabled {
   padding-top: 2.5rem;
 }
 
-.dns,
-.email {
+.dns {
   display: grid;
   gap: 1rem;
 }
 
-.dns:only-child {
+.outside > .dns:only-child {
   max-width: 46rem;
 }
 
@@ -586,8 +672,35 @@ button:not(.primary):disabled {
   border-bottom: 1px solid var(--hair);
 }
 
+.dns dl.wide > div {
+  grid-template-columns: 9rem minmax(0, 1fr);
+}
+
 .dns dt {
   font-weight: 750;
+}
+
+.rows {
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  justify-content: space-between;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.rows .long {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-variation-settings: "MONO" 1;
 }
 
 .dns dd {
@@ -603,17 +716,6 @@ button:not(.primary):disabled {
 
 .dns .record code {
   display: block;
-}
-
-.email {
-  padding: 1.5rem;
-  background: #fff;
-}
-
-.email .from {
-  margin-top: -0.75rem;
-  font-size: 0.9375rem;
-  color: var(--soft);
 }
 
 .field {
@@ -705,7 +807,11 @@ button:not(.primary):disabled {
 }
 
 @media (max-width: 44rem) {
-  .slip {
+  .slip.form {
+    grid-template: "order" auto "fields" auto / minmax(0, 1fr);
+  }
+
+  .slip:not(.form) {
     grid-template: "order" auto "seal" auto "signatures" auto / minmax(0, 1fr);
   }
 

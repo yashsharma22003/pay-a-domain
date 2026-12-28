@@ -1,45 +1,27 @@
-/** Where a domain's signed DNS records come from. */
+/**
+ * In place of src/dns.ts: domains ending in `.test`, whose records come from
+ * the test and are signed with the public test keys.
+ */
 import type { Root, SignedStep } from "client";
-import { ChainError, dohLookup, fetchChain, publishedAddress } from "prover";
-import testchainUrl from "../../target/wasm32-unknown-unknown/release/testchain.wasm?url";
+import testchainUrl from "../../../target/wasm32-unknown-unknown/release/testchain.wasm?url";
 
-export const RESOLVER = "https://dns.google/dns-query";
+export const ROOT: Root = "demo";
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
-/** What a domain's DNS says at the moment. */
 export type Lookup =
   | { status: "published"; address: string; steps: SignedStep[] }
   | { status: "stopped"; steps: SignedStep[] }
   | { status: "unsigned" | "no record" };
 
-/** Domains whose records this page signs itself, with public test keys. */
-export type TestDomains = Record<string, string>;
-
-/** No public domain can end in `.test`. */
-export const isTestDomain = (domain: string) => domain.endsWith(".test");
-
-export async function lookUp(root: Root, domain: string, test: TestDomains): Promise<Lookup> {
-  if (root === "real" || !isTestDomain(domain)) return lookUpReal(domain);
-  const published = test[domain];
+/** What the test says that a domain publishes now. */
+export async function lookUp(domain: string): Promise<Lookup> {
+  const records: Record<string, string> = await (await fetch("./records.json")).json();
+  const published = records[domain];
   if (published === undefined) return { status: "no record" };
   const steps = await signTestChain(domain, published);
   return published === "none"
     ? { status: "stopped", steps }
     : { status: "published", address: published, steps };
-}
-
-async function lookUpReal(domain: string): Promise<Lookup> {
-  try {
-    const { sets } = await fetchChain(domain, dohLookup(RESOLVER), unixTime());
-    const address = publishedAddress(sets);
-    if (address === undefined) return { status: "no record" };
-    return address === "none"
-      ? { status: "stopped", steps: sets }
-      : { status: "published", address, steps: sets };
-  } catch (error) {
-    if (!(error instanceof ChainError)) throw error;
-    return { status: error.type === "TXT" ? "no record" : "unsigned" };
-  }
 }
 
 interface TestSigner {
@@ -49,7 +31,7 @@ interface TestSigner {
 }
 let testSigner: Promise<TestSigner> | undefined;
 
-/** Runs crates/testchain, the same code that signs chains for the tests. */
+/** Runs crates/testchain, the same code that signs chains for the other tests. */
 async function signTestChain(domain: string, address: string): Promise<SignedStep[]> {
   testSigner ??= WebAssembly.instantiateStreaming(fetch(testchainUrl)).then(
     ({ instance }) => instance.exports as unknown as TestSigner,

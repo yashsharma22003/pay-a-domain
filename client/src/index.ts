@@ -19,5 +19,18 @@ export {
   type SignedStep,
   transfer,
   UNIT,
+  USDC,
 } from "./company.ts";
+export {
+  acceptUsdc,
+  canReceive,
+  type Clerk,
+  type CompanyEvent,
+  companyHistory,
+  type CompanyRecord,
+  exists,
+  linkedDomain,
+  NotACompany,
+  readCompany,
+} from "./ledger.ts";
 export { fund, fundAll, keySigner, NETWORK, type Receipt, sendClassic, type Signer } from "./network.ts";
