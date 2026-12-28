@@ -2,6 +2,8 @@
 
 **Pay `acme.com`, not `GB7X...`.** A company account on Stellar that pays a supplier only at the address the supplier's own domain has published. A contract checks the domain's DNSSEC signatures itself, starting from the DNS root key. If an email says "we changed our wallet", the account refuses to pay.
 
+**Live app, on Stellar testnet:** https://yashsharma22003.github.io/pay-a-domain/
+
 ![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
 Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **No real domain has published a payment record yet**, so the payments below use test domains. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
