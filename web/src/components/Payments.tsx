@@ -16,11 +16,7 @@ export function Payments({ company }: { company: Company }) {
               <b>{payment.allowed ? "Paid" : "Refused"}</b>
               <p>
                 {amount.toLocaleString()} {session?.currency} to{" "}
-                {payee !== address && (
-                  <>
-                    <span className="domain">{payee}</span>,{" "}
-                  </>
-                )}
+                {payee !== address && <span className="domain">{payee} </span>}
                 <span className="address">{short(address)}</span>
               </p>
               {!payment.allowed && <p className="note">{REFUSALS[payment.reason]}</p>}

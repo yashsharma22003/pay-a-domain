@@ -30,7 +30,7 @@ after(async () => {
 });
 
 test("pay a supplier, refuse a scam, stop a changed address", async () => {
-  const press = (name: string | RegExp) => page.getByRole("button", { name }).first().click();
+  const press = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
   const answer = page.getByRole("status");
   const payments = page.getByRole("listitem").filter({ hasText: "TESTUSD to" });
 

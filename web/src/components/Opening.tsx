@@ -67,7 +67,7 @@ function Specimen() {
         </div>
         <div className="seal">
           <Rosette address="acme.com" signed={6} />
-          <p>Specimen</p>
+          <p>The address decides the pattern, so a new address looks different.</p>
         </div>
         <Signatures domain="acme.com" address="acme.com" signed={6}>
           Six signatures

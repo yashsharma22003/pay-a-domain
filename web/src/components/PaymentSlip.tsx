@@ -249,7 +249,7 @@ function Status({
               ? `The account can pay the new address in ${duration(waiting)}. Until then, call the supplier on a number you already had. If they did not change it, stop paying this domain.`
               : "The waiting period is over, so the account will pay the new address."}
           </p>
-          {step("Stop paying this domain", () => company.stop(domain), "")}
+          {step("Stop paying this domain", () => company.stop(domain), waiting > 0 ? "primary" : "")}
         </section>
       </>
     );
