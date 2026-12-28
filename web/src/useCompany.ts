@@ -103,7 +103,7 @@ export function useCompany() {
   };
 
   const select = (domain: string) =>
-    run("Reading the domain's DNS", async () => void (await refresh(domain)));
+    run("Reading the domain’s DNS", async () => void (await refresh(domain)));
 
   const clear = () => {
     latest.current = "";
@@ -144,7 +144,7 @@ export function useCompany() {
     });
 
   const update = (domain: string) =>
-    run("Reading the domain's DNS", async () => {
+    run("Reading the domain’s DNS", async () => {
       await submit(session!, domain, Promise.resolve(true));
       await refresh(domain);
     });

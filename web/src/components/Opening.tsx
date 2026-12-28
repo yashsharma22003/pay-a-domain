@@ -22,9 +22,9 @@ export function Opening({ busy, error, onOpen }: Props) {
         <h1>Pay a domain, not an address</h1>
         <div className="offer">
           <p>
-            Scammers email finance teams a new wallet address. This company account does not care
-            what an email says. It pays only the address that the supplier’s own domain has
-            published, and it checks the domain’s signatures on Stellar.
+            Scammers email finance teams a new wallet address. This company account ignores the
+            email and pays only the address that the supplier’s own domain has published. A contract
+            on Stellar checks the domain’s signatures.
           </p>
           <div className="actions">
             <button className="primary" disabled={working} onClick={() => onOpen("demo", "test key")}>
@@ -60,9 +60,9 @@ function Specimen() {
           </p>
           <p className="amount">100 TESTUSD</p>
           <p>
-            The supplier adds one record to its DNS, and its DNS provider signs it. Each level above
-            vouches for the next, up to the DNS root. A contract on Stellar checks all six
-            signatures, and the account pays only the address they prove.
+            The supplier adds one record to its DNS, and its DNS provider signs it. Each level
+            vouches for the one below it, starting at the DNS root. The account pays only an address
+            that has all six signatures.
           </p>
         </div>
         <div className="seal">

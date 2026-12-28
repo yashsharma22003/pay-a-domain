@@ -61,7 +61,7 @@ export async function openSession(
     wallet !== undefined && fund(wallet),
   ]);
 
-  onStep("Opening the company's account");
+  onStep("Opening the company’s account");
   const [admin, anyone] = [keySigner(adminKey), keySigner(anyoneKey)];
   const asset = root === "demo" ? new Asset("TESTUSD", anyone.address) : NATIVE;
   const [token, account] = await Promise.all([
