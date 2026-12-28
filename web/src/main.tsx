@@ -1,5 +1,4 @@
-import "@fontsource-variable/martian-mono/wdth.css";
-import "@fontsource-variable/mona-sans/wdth.css";
+import "@fontsource-variable/recursive/full.css";
 import { Buffer } from "buffer";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

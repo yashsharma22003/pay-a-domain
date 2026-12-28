@@ -1,19 +1,28 @@
-/* Flat colour fields. Yellow is the company, lilac is the world outside it,
-   red is only ever a refusal. */
+/* A payment looks like a cheque: security paper, a pattern of fine lines drawn
+   from the address, and six signatures. The desk around it is the world outside
+   the company. Red is only ever a refusal. */
 :root {
+  --ink: #24164f;
+  --desk: #cfc5f7;
+  --paper: #fffef6;
   --yellow: #ffd21f;
-  --ink: #16130c;
-  --lilac: #cfc5f7;
-  --red: #d92b16;
-  --white: #ffffff;
-  --soft: color-mix(in srgb, currentColor 68%, transparent);
-  --edge: clamp(1.25rem, 4vw, 3.5rem);
+  --red: #cf2410;
+  --soft: color-mix(in srgb, currentColor 78%, transparent);
+  --hair: color-mix(in srgb, currentColor 30%, transparent);
 
-  font-family: "Mona Sans Variable", system-ui, sans-serif;
+  /* Security paper is printed with inks that run into each other. */
+  --strand-0: #c98600;
+  --strand-1: #8d9310;
+  --strand-2: #2f9455;
+  --strand-3: #128590;
+  --strand-4: #3c5fc4;
+  --strand-5: #6a35c9;
+
+  font-family: "Recursive Variable", system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.5;
   color: var(--ink);
-  background: var(--ink);
+  background: var(--desk);
 }
 
 * {
@@ -22,49 +31,30 @@
 }
 
 .page {
-  display: grid;
-  grid-template: "pay outside" auto "payments payments" auto / minmax(0, 8fr) minmax(0, 5fr);
-  min-height: 100vh;
-}
-
-.pay {
-  grid-area: pay;
-  display: flex;
-  flex-direction: column;
-  padding: 1.5rem var(--edge) var(--edge);
-  background: var(--yellow);
-}
-
-.outside {
-  grid-area: outside;
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-  padding: 1.5rem var(--edge) var(--edge);
-  background: var(--lilac);
+  max-width: 88rem;
+  margin-inline: auto;
+  padding: 1.25rem clamp(1rem, 3.5vw, 3rem) 4rem;
 }
 
 /* Text */
 
 h1 {
-  max-width: 9ch;
-  font-size: clamp(3.25rem, 7.6vw, 7rem);
-  font-weight: 800;
-  font-stretch: 105%;
-  line-height: 0.92;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.75rem, 6.2vw, 5.5rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 h2 {
   font-size: 1.375rem;
-  font-weight: 750;
+  font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 p {
-  max-width: 34rem;
+  max-width: 36rem;
   text-wrap: pretty;
 }
 
@@ -73,14 +63,23 @@ p {
   color: var(--soft);
 }
 
+/* Names and addresses are compared letter by letter, so every letter takes the
+   same width. */
 .address,
+.domain,
+.dns dl,
+.field input,
 code {
-  font-family: "Martian Mono Variable", monospace;
-  font-size: 0.86em;
-  font-stretch: 87%;
-  font-weight: 500;
+  font-variation-settings: "MONO" 1;
+  letter-spacing: -0.02em;
 }
 
+.address {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.domain,
 code {
   overflow-wrap: anywhere;
 }
@@ -92,45 +91,54 @@ code {
 
 p[role="alert"] {
   padding: 0.75rem 1rem;
-  color: var(--white);
+  color: #fff;
   background: var(--red);
-  border-radius: 0.5rem;
 }
 
 /* Controls */
 
 a {
   color: inherit;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
 
 button {
-  padding: 0.65em 1.1em;
+  padding: 0.6em 1em;
   font: inherit;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.25;
   text-align: start;
   color: inherit;
   cursor: pointer;
   background: transparent;
   border: 2px solid currentColor;
-  border-radius: 0.6rem;
+  border-radius: 4px;
+}
+
+button:hover:enabled {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 button.primary {
-  color: var(--yellow);
+  padding: 0.7em 1.2em;
+  font-size: 1.1875rem;
+  color: var(--paper);
   background: var(--ink);
   border-color: var(--ink);
 }
 
-button.link,
-button.quiet {
+button.primary:hover:enabled {
+  background: color-mix(in srgb, var(--ink) 86%, white);
+}
+
+button.link {
   padding: 0;
   font-weight: inherit;
-  text-decoration: underline;
+  text-decoration: underline 1px;
   text-underline-offset: 0.2em;
+  background: none;
   border: 0;
-  border-radius: 0.2rem;
 }
 
 button:disabled {
@@ -138,16 +146,12 @@ button:disabled {
 }
 
 button:not(.primary):disabled {
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 :focus-visible {
-  outline: 3px solid currentColor;
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
-}
-
-button.primary:focus-visible {
-  outline-color: var(--ink);
 }
 
 .actions {
@@ -156,63 +160,96 @@ button.primary:focus-visible {
   gap: 0.75rem;
 }
 
-/* The company */
+/* The top of the page */
 
-.bar {
+.bar,
+.bar nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  gap: 0.35rem 1.5rem;
   align-items: baseline;
+}
+
+.bar {
   justify-content: space-between;
-  margin-bottom: clamp(2rem, 7vh, 5rem);
+  margin-bottom: 1.25rem;
 }
 
 .wordmark {
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.account {
-  display: flex;
-  gap: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.opening {
-  display: grid;
-  gap: 1.75rem;
-  margin-block: auto;
-}
-
-.opening > p:first-of-type {
   font-size: 1.1875rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+/* The cheque */
+
+.cheque {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  background: var(--paper);
+  border-radius: 6px;
+}
+
+/* Wavy lines, in inks that run from yellow through green to violet. */
+.cheque::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: linear-gradient(100deg, #ffc400, #ffd95c 30%, #7fd3a5 62%, #a893f5);
+  opacity: 0.4;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='7'%3E%3Cpath d='M0 3.5Q24-1 48 3.5T96 3.5' fill='none' stroke='%23000'/%3E%3C/svg%3E");
 }
 
 .slip {
   display: grid;
-  gap: 1.5rem;
+  grid-template: "order seal" auto "signatures signatures" auto / minmax(0, 1fr) clamp(15rem, 27vw, 23rem);
+  gap: 1.75rem 2.5rem;
+  align-content: start;
+  padding: clamp(1.25rem, 2.6vw, 2.5rem);
 }
 
+.order {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  align-content: start;
+}
+
+/* What the clerk fills in looks written, and the rest of the form printed. */
 .payee,
 .amount {
-  display: block;
   font-weight: 800;
-  letter-spacing: -0.03em;
 }
 
 .payee {
+  display: block;
+  width: 100%;
   container-type: inline-size;
-  font-size: clamp(2.25rem, 6vw, 5rem);
-  line-height: 1;
 }
 
-.amount {
-  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+.payee > span {
+  display: block;
+  font-size: 1.1875rem;
 }
 
-.slip input {
+.payee input,
+.payee b {
+  display: block;
+  width: 100%;
+  padding: 0 0 0.08em;
   font: inherit;
-  letter-spacing: inherit;
+  font-size: min(5rem, 100cqi / (var(--letters, 14) * 0.57));
+  font-weight: 900;
+  font-variation-settings: "MONO" 1, "CASL" 1;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.payee input,
+.amount input {
   color: inherit;
   background: none;
   border: 0;
@@ -220,37 +257,41 @@ button.primary:focus-visible {
   border-radius: 0;
 }
 
-.slip input:focus-visible {
+.payee b {
+  border-bottom: 3px solid var(--ink);
+}
+
+.payee input:focus-visible,
+.amount input:focus-visible {
   outline: 0;
   box-shadow: 0 4px 0 var(--ink);
 }
 
-.slip input::placeholder {
-  color: color-mix(in srgb, var(--ink) 35%, transparent);
-}
-
-.payee input {
-  display: block;
-  width: 100%;
-  height: auto;
-  padding: 0 0 0.1em;
-  font-size: min(1em, 100cqi / (var(--letters) * 0.6));
-  line-height: 1.15;
+.payee input::placeholder {
+  color: color-mix(in srgb, var(--ink) 38%, transparent);
 }
 
 .payee input[data-address] {
-  font-family: "Martian Mono Variable", monospace;
-  font-stretch: 75%;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 2.6;
+  font-weight: 700;
+  line-height: 3.4;
+}
+
+.amount {
+  display: inline-block;
+  padding: 0.35em 0.7em;
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  line-height: 1.3;
+  background: #fff;
+  border: 2px solid var(--ink);
 }
 
 .amount input {
-  width: auto;
   field-sizing: content;
   min-width: 2ch;
-  margin-right: 0.15em;
+  margin-right: 0.3em;
+  padding: 0;
+  font: inherit;
+  font-variation-settings: "CASL" 1;
   appearance: textfield;
 }
 
@@ -258,173 +299,322 @@ button.primary:focus-visible {
   appearance: none;
 }
 
-.decision {
+.decision,
+.verdict {
   display: grid;
   gap: 1rem;
   justify-items: start;
-  min-height: 8.5rem;
   align-content: start;
+  width: 100%;
+  min-height: 9rem;
 }
 
-.decision .primary {
-  padding: 0.75em 1.3em;
+/* The pattern of the address */
+
+.seal {
+  grid-area: seal;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+}
+
+.seal p {
+  max-width: 17rem;
+  font-size: 0.9375rem;
+}
+
+.seal .address {
   font-size: 1.25rem;
 }
 
-/* A supplier's address changed. Outlined, because it is not a refusal. */
-.change {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
+.rosette {
+  display: block;
   width: 100%;
-  padding: 1.25rem 1.6rem 1.4rem;
-  border: 3px solid var(--ink);
-  border-radius: 0.9rem;
 }
 
-.change dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.15rem 1rem;
+[data-strand] {
+  fill: none;
+  stroke: var(--strand);
+  stroke-width: 0.55;
 }
 
-.change dd {
-  font-weight: 650;
+[data-strand="0"] { stroke: var(--strand-0); }
+[data-strand="1"] { stroke: var(--strand-1); }
+[data-strand="2"] { stroke: var(--strand-2); }
+[data-strand="3"] { stroke: var(--strand-3); }
+[data-strand="4"] { stroke: var(--strand-4); }
+[data-strand="5"] { stroke: var(--strand-5); }
+
+.rosette .empty {
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+  stroke-width: 0.8;
+  stroke-dasharray: 1.5 3;
 }
 
-/* The account's answer: the one thing on the page that is allowed to shout. */
-.stamp {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.25rem 1.5rem;
-  align-items: center;
-  width: 100%;
-  margin-block: 0.25rem 0.75rem;
-  padding: 1.25rem 1.6rem 1.4rem;
-  color: var(--white);
-  background: var(--ink);
-  border-radius: 0.9rem;
-  rotate: -1.5deg;
-  animation: stamp 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
+/* A signature and its strand appear together, from the root to the address. */
+.rosette g,
+.signatures svg {
+  animation: sign 420ms ease-out backwards;
+  animation-delay: calc(var(--strand) * 130ms);
 }
 
-.stamp strong {
-  font-size: clamp(3rem, 5.4vw, 4.75rem);
-  font-weight: 850;
-  line-height: 1;
-  letter-spacing: -0.04em;
+.rosette g {
+  transform-origin: 0 0;
 }
 
-.stamp.refused {
-  background: var(--red);
-}
-
-.stamp.paid strong {
-  color: var(--yellow);
-}
-
-@keyframes stamp {
+@keyframes sign {
   from {
-    scale: 1.35;
     opacity: 0;
+    clip-path: inset(0 100% 0 0);
   }
 }
 
-.proof {
+/* The six signatures */
+
+.signatures {
+  grid-area: signatures;
   display: grid;
-  gap: 0.9rem;
+  gap: 0.5rem;
 }
 
-.proof h2 {
+.signatures h2 {
   font-size: 1.0625rem;
 }
 
-.proof ol {
+.signatures ol {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 3px;
+  gap: 1rem;
   padding: 0;
   list-style: none;
 }
 
-.proof li {
-  padding: 0.7rem 0.7rem 0.8rem;
+.signatures li {
   font-size: 0.8125rem;
-  line-height: 1.3;
+  line-height: 1.35;
   overflow-wrap: anywhere;
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
-.proof li b {
+.signatures svg {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.signatures path {
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.signatures li b {
   display: block;
 }
 
-.proof li:first-child {
-  border-radius: 0.6rem 0 0 0.6rem;
+/* The account's answer: the one thing on the page that is allowed to shout. */
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
 }
 
-.proof li:last-child {
-  border-radius: 0 0.6rem 0.6rem 0;
+.answer p {
+  flex: 1 1 14rem;
 }
 
-.proof li[data-checked] {
-  color: var(--yellow);
-  background: var(--ink);
-}
-
-/* The check page */
-
-.page.check {
-  grid-template: "pay outside" auto / minmax(0, 8fr) minmax(0, 5fr);
-}
-
-.question {
-  max-width: none;
-  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-a.wordmark {
-  text-decoration: none;
-}
-
-.check .primary {
-  padding: 0.75em 1.3em;
-  font-size: 1.25rem;
-}
-
-.verdict {
-  display: grid;
-  gap: 0.6rem;
-  align-content: start;
-  min-height: 9rem;
-}
-
-.verdict h2 {
-  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
-  font-weight: 800;
-  line-height: 1.05;
+.stamp {
+  padding: 0.12em 0.3em 0.16em;
+  font-size: clamp(2.75rem, 4.6vw, 4rem);
+  font-weight: 950;
+  line-height: 1;
   letter-spacing: -0.03em;
-  text-wrap: balance;
+  border: 0.09em solid;
+  border-radius: 0.12em;
+  rotate: -4deg;
+  animation: stamp 240ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.answer[data-refused] .stamp {
+  color: #fff;
+  background: var(--red);
+  border-color: var(--red);
+}
+
+@keyframes stamp {
+  from {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+
+/* A supplier's address changed. Not red, because it is not a refusal. */
+.change {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  width: 100%;
+  padding: 1.25rem 1.4rem 1.4rem;
+  background: var(--yellow);
+}
+
+.change dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+}
+
+.change dl > div {
+  display: grid;
+  grid-template-columns: 5.5rem auto;
+  column-gap: 1rem;
+  align-items: center;
+}
+
+.change dt {
+  grid-area: 1 / 2;
+  align-self: end;
+}
+
+.change dd {
+  display: contents;
+}
+
+.change .rosette {
+  grid-area: 1 / 1 / 3 / 2;
+}
+
+.change .rosette [data-strand] {
+  stroke: var(--ink);
+}
+
+.change .address {
+  grid-area: 2 / 2;
+  align-self: start;
+}
+
+/* The stubs that stay in the cheque book */
+
+.stubs {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  padding: clamp(1.25rem, 2.6vw, 2.5rem) 1.5rem;
+  border: 0 dashed color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.stubs ul {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.stubs li {
+  display: grid;
+  gap: 0.2rem;
+  padding-top: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  border-top: 1px solid var(--hair);
+}
+
+.stubs li b {
+  font-weight: 850;
+}
+
+.stubs li[data-refused] b {
+  color: var(--red);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  font-size: 0.875rem;
+}
+
+/* Outside the company */
+
+.outside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  align-items: start;
+  padding-top: 2.5rem;
+}
+
+.dns,
+.email {
+  display: grid;
+  gap: 1rem;
+}
+
+.dns:only-child {
+  max-width: 46rem;
+}
+
+.dns dl {
+  font-size: 0.9375rem;
+  border-top: 2px solid var(--ink);
+}
+
+.dns dl > div {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.dns dt {
+  font-weight: 750;
+}
+
+.dns dd {
+  overflow-wrap: anywhere;
+}
+
+.dns .record strong {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dns .record code {
+  display: block;
+}
+
+.email {
+  padding: 1.5rem;
+  background: #fff;
+}
+
+.email .from {
+  margin-top: -0.75rem;
+  font-size: 0.9375rem;
+  color: var(--soft);
 }
 
 .field {
   display: grid;
   gap: 0.4rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .field input {
   width: 100%;
-  padding: 0.7rem 0.9rem;
-  font-family: "Martian Mono Variable", monospace;
-  font-size: 0.8125rem;
-  font-stretch: 87%;
+  padding: 0.65rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.9375rem;
   color: inherit;
-  background: var(--white);
+  background: #fff;
   border: 2px solid var(--ink);
-  border-radius: 0.6rem;
+  border-radius: 4px;
 }
 
 .field span {
@@ -432,159 +622,89 @@ a.wordmark {
   font-weight: 450;
 }
 
-/* Outside the company */
+/* The first page */
 
-.dns,
-.email {
+.opening main {
   display: grid;
-  gap: 1.1rem;
+  gap: clamp(2rem, 4vw, 3.5rem);
+  padding-top: clamp(1rem, 4vh, 3rem);
 }
 
-.dns dl {
-  overflow: hidden;
-  background: var(--white);
-  border-radius: 0.9rem;
+.opening h1 {
+  max-width: 13ch;
 }
 
-.dns dl > div {
+.offer {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
-  align-items: baseline;
-  padding: 0.7rem 1.1rem;
-  font-family: "Martian Mono Variable", monospace;
-  font-size: 0.8125rem;
-  font-stretch: 87%;
+  gap: 1.25rem;
+  justify-items: start;
 }
 
-.dns dt {
-  font-weight: 700;
+/* The check page */
+
+/* The question above it already says what to fill in. */
+.order h1 + .payee > span {
+  position: absolute;
+  clip-path: inset(50%);
 }
 
-.dns dd {
-  overflow-wrap: anywhere;
+.order h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.1;
 }
 
-/* Before there is a company, the record is the only thing on this side. */
-.dns:only-child {
-  margin-block: auto;
+.verdict h2 {
+  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+  line-height: 1.1;
 }
 
-.dns .record {
-  padding-block: 0.9rem 1.1rem;
-  background: var(--yellow);
-}
-
-.dns .record strong {
-  display: block;
-  margin-top: 0.35rem;
-  font-size: 1.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.dns .record code {
-  display: block;
-  margin-top: 0.5rem;
-  font-size: 1em;
-}
-
-.email {
-  padding: 1.25rem 1.4rem 1.4rem;
-  background: var(--white);
-  border-radius: 0.9rem;
-  rotate: 1.2deg;
-}
-
-.email .from {
-  margin-top: -0.9rem;
-  font-size: 0.875rem;
-  color: var(--soft);
-}
-
-/* The record */
-
-.payments {
-  grid-area: payments;
-  display: grid;
-  gap: 1rem;
-  align-content: start;
-  min-height: 14rem;
-  padding: 2.25rem var(--edge) 3rem;
-  color: var(--white);
-  background: var(--ink);
-}
-
-.payments ul {
-  padding: 0;
-  list-style: none;
-}
-
-.payments li {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) auto;
-  gap: 0.25rem 1.5rem;
-  align-items: baseline;
-  padding-block: 0.8rem;
-  border-top: 1px solid color-mix(in srgb, var(--white) 22%, transparent);
-}
-
-.payments li b {
-  color: var(--yellow);
-}
-
-.payments li[data-refused] b {
-  color: #ff7a66;
-}
-
-.payments small {
-  display: block;
-  font-size: 0.875rem;
-  color: var(--soft);
-}
-
-@media (max-width: 60rem) {
-  .page {
-    grid-template: "pay" auto "outside" auto "payments" auto / minmax(0, 1fr);
+@media (min-width: 64rem) {
+  .cheque:has(.stubs) {
+    grid-template-columns: 17rem minmax(0, 1fr);
   }
 
-  .page.check {
-    grid-template: "pay" auto "outside" 1fr / minmax(0, 1fr);
+  /* On the left, as in a cheque book. Long lists scroll inside it. */
+  .stubs {
+    grid-area: 1 / 1;
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+    border-right-width: 3px;
   }
 
-  .proof ol {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .opening main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
   }
 
-  .proof li:first-child {
-    border-radius: 0.6rem 0 0 0;
+  .specimen {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .stubs {
+    border-top-width: 3px;
+  }
+}
+
+@media (max-width: 44rem) {
+  .slip {
+    grid-template: "order" auto "seal" auto "signatures" auto / minmax(0, 1fr);
   }
 
-  .proof li:nth-child(3) {
-    border-radius: 0 0.6rem 0 0;
+  .seal .rosette {
+    max-width: 17rem;
   }
 
-  .proof li:nth-child(4) {
-    border-radius: 0 0 0 0.6rem;
-  }
-
-  .proof li:last-child {
-    border-radius: 0 0 0.6rem;
-  }
-
-  .stamp {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .payments li {
-    grid-template-columns: 5rem minmax(0, 1fr);
-  }
-
-  .payments li .actions {
-    grid-column: 2;
+  .signatures ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rosette g,
+  .signatures svg,
   .stamp {
     animation: none;
   }

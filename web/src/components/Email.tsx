@@ -7,7 +7,9 @@ export function Email({ session, onPay }: { session: Session; onPay(payee: strin
   return (
     <section className="email">
       <h2>We changed our wallet</h2>
-      <p className="from">billing@{lookalike}</p>
+      <p className="from">
+        From <span className="domain">billing@{lookalike}</span>
+      </p>
       <p>
         Hi, please send this month’s payment to our new wallet{" "}
         <span className="address">{short(wallets.thief)}</span>. The old one no longer works. Thanks!

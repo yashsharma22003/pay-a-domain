@@ -1,10 +1,13 @@
-import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { deployment } from "client";
 import { type Readiness, readinessOf } from "../readiness.ts";
 import { contractUrl, isDomain, short } from "../text.ts";
 import { checkUrl } from "../useRoute.ts";
-import { ProofSteps } from "./Proof.tsx";
+import { Header } from "./Header.tsx";
+import { Payee } from "./Payee.tsx";
+import { Signatures } from "./Proof.tsx";
 import { RecordToAdd } from "./RecordToAdd.tsx";
+import { Rosette } from "./Rosette.tsx";
 
 const EXAMPLES = ["paypal.com", "google.com", "ietf.org"];
 
@@ -51,64 +54,58 @@ export function CheckPage({ domain }: { domain: string }) {
   }
 
   const result = check.state === "done" ? check.result : undefined;
+  const signed = !result || !isSigned(result) ? 0 : result.status === "ready" ? 6 : 5;
+  const address = result?.status === "ready" ? result.address : domain;
   return (
-    <div className="page check">
-      <main className="pay">
-        <header className="bar">
-          <a className="wordmark" href="#">
-            Pay a Domain
-          </a>
-          <a href="#">Try a payment</a>
-        </header>
+    <div className="page">
+      <Header>
+        <a href="#">Try a payment</a>
+      </Header>
+      <main className="cheque">
         <form className="slip" onSubmit={submit}>
-          <h1 className="question">Can this domain be paid?</h1>
-          <label className="payee">
-            <span className="hidden">Domain</span>
-            <input
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="supplier.com"
-              spellCheck={false}
-              autoCapitalize="none"
-              autoComplete="off"
-              inputMode="url"
-              style={{ "--letters": Math.max(input.length, 12) } as CSSProperties}
-            />
-          </label>
-          <div className="actions">
+          <div className="order">
+            <h1>Can this domain be paid?</h1>
+            <Payee label="Domain" value={input} onChange={setInput} />
             <button className="primary" disabled={typed === "" || check.state === "running"}>
               {check.state === "running" ? "Checking the signatures…" : "Check it on Stellar"}
             </button>
+            <div className="verdict" role="status">
+              {check.state === "none" && (
+                <p>
+                  Any company’s domain will do. A contract on Stellar checks its live DNS signatures
+                  while you wait. Try{" "}
+                  {EXAMPLES.map((example, i) => (
+                    <span key={example}>
+                      {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
+                      <a href={checkUrl(example)}>{example}</a>
+                    </span>
+                  ))}
+                  .
+                </p>
+              )}
+              {check.state === "failed" && <p role="alert">{check.problem}</p>}
+              {result && <Verdict domain={domain} result={result} />}
+            </div>
           </div>
-          <div className="verdict" role="status">
-            {check.state === "none" && (
-              <p>
-                Any company’s domain will do. A contract on Stellar checks its live DNS signatures
-                while you wait. Try{" "}
-                {EXAMPLES.map((example, i) => (
-                  <span key={example}>
-                    {i > 0 && (i === EXAMPLES.length - 1 ? " or " : ", ")}
-                    <a href={checkUrl(example)}>{example}</a>
-                  </span>
-                ))}
-                .
-              </p>
-            )}
-            {check.state === "failed" && <p role="alert">{check.problem}</p>}
-            {result && <Verdict domain={domain} result={result} />}
+          <div className="seal">
+            <Rosette address={address} signed={signed} />
+            <p>
+              {result?.status === "ready" && result.address !== "none" ? (
+                <span className="address">{short(result.address)}</span>
+              ) : signed === 5 ? (
+                "The outer ring is its payment record"
+              ) : (
+                "One ring for each signature"
+              )}
+            </p>
           </div>
-          {result && isSigned(result) && (
-            <ProofSteps domain={domain} checked={result.status === "ready" ? 6 : 5}>
-              {result.status === "ready" ? "All six" : "Five of six"} signatures pass, checked just
-              now by{" "}
-              <a
-                href={contractUrl(
-                  result.status === "ready" ? deployment.registries.real : deployment.probe,
-                )}
-              >
+          {signed > 0 && (
+            <Signatures domain={domain} address={address} signed={signed}>
+              {signed === 6 ? "All six" : "Five of six"} signatures pass, checked just now by{" "}
+              <a href={contractUrl(signed === 6 ? deployment.registries.real : deployment.probe)}>
                 a contract on Stellar
               </a>
-            </ProofSteps>
+            </Signatures>
           )}
         </form>
       </main>

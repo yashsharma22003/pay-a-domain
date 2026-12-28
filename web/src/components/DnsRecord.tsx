@@ -1,16 +1,24 @@
 import { short } from "../text.ts";
+import type { Session } from "../session.ts";
 import type { Company } from "../useCompany.ts";
 
+interface Props {
+  company: Company;
+  session: Session;
+  /** Called when the supplier starts to change its record. */
+  onChange(): void;
+}
+
 /** The supplier's side: its DNS, which only the supplier can change. */
-export function DnsRecord({ company }: { company: Company }) {
-  const { session, busy } = company;
-  if (session?.root === "real") {
-    return <OwnDomain address={session.wallets.current} />;
-  }
-  const domain = session?.supplier ?? "acme.com";
-  const published = session?.test[domain];
-  const working = busy !== undefined;
-  const change = (address: string) => () => void company.publish(domain, address);
+export function DnsRecord({ company, session, onChange }: Props) {
+  if (session.root === "real") return <OwnDomain address={session.wallets.current} />;
+  const { supplier: domain, wallets, test } = session;
+  const published = test[domain]!;
+  const working = company.busy !== undefined;
+  const change = (address: string) => () => {
+    onChange();
+    void company.publish(domain, address);
+  };
   return (
     <section className="dns">
       <h2>{domain} DNS</h2>
@@ -21,42 +29,31 @@ export function DnsRecord({ company }: { company: Company }) {
           <dt>TXT</dt>
           <dd>
             _stellar-pay
-            <strong key={published}>
-              {published === undefined ? "GB7X…Q2LM" : published === "none" ? "none" : short(published)}
-            </strong>
+            <strong>{published === "none" ? "none" : short(published)}</strong>
           </dd>
         </div>
       </dl>
-      {session ? (
-        <>
-          <p>Play the supplier. Only someone who controls the domain can change this record.</p>
-          <div className="actions">
-            {published === session.wallets.next ? (
-              <button disabled={working} onClick={change(session.wallets.current)}>
-                Move back to the old wallet
-              </button>
-            ) : (
-              <button disabled={working} onClick={change(session.wallets.next)}>
-                Move to a new wallet
-              </button>
-            )}
-            {published !== "none" && (
-              <button disabled={working} onClick={change("none")}>
-                Stop all payments
-              </button>
-            )}
-          </div>
-          <p className="note">
-            This test domain is signed in your browser with public test keys, so it proves nothing
-            about real domains.
-          </p>
-        </>
-      ) : (
-        <p>
-          The supplier adds one record to its DNS. The DNS provider signs it, and that signature is
-          what the account checks.
-        </p>
-      )}
+      <p>Play the supplier. Only someone who controls the domain can change this record.</p>
+      <div className="actions">
+        {published === wallets.next ? (
+          <button disabled={working} onClick={change(wallets.current)}>
+            Move back to the old wallet
+          </button>
+        ) : (
+          <button disabled={working} onClick={change(wallets.next)}>
+            Move to a new wallet
+          </button>
+        )}
+        {published !== "none" && (
+          <button disabled={working} onClick={change("none")}>
+            Stop all payments
+          </button>
+        )}
+      </div>
+      <p className="note">
+        This test domain is signed in your browser with public test keys, so it proves nothing about
+        real domains.
+      </p>
     </section>
   );
 }

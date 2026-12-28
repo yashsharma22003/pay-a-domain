@@ -1,11 +1,13 @@
-import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { isTestDomain } from "../chains.ts";
 import type { Session } from "../session.ts";
 import { duration, isAddress, isDomain, lookalikeOf, short } from "../text.ts";
 import type { Company, Supplier } from "../useCompany.ts";
 import { useNow } from "../useNow.ts";
 import { checkUrl } from "../useRoute.ts";
+import { Payee } from "./Payee.tsx";
 import { Proof } from "./Proof.tsx";
+import { Rosette } from "./Rosette.tsx";
 import { Stamp } from "./Stamp.tsx";
 
 interface Props {
@@ -44,62 +46,71 @@ export function PaymentSlip({ company, session, payee, onPayee }: Props) {
     setShown(await company.pay(payee, address, value));
   }
 
+  const published = current?.lookup.status === "published" ? current.lookup.address : undefined;
+  const proven = current !== undefined && isProven(current, proofs[current.domain]);
   const entry = entries.find(({ id }) => id === shown);
   return (
     <form className="slip" onSubmit={submit}>
-      <label className="payee">
-        <span>Pay</span>
-        <input
-          value={payee}
-          onChange={(event) => onPayee(event.target.value.trim())}
-          placeholder="supplier.com"
-          spellCheck={false}
-          autoCapitalize="none"
-          autoComplete="off"
-          data-address={isAddress(payee) || undefined}
-          // Long names get smaller letters, so that every one of them shows.
-          style={{ "--letters": Math.max(payee.length, 12) } as CSSProperties}
-        />
-      </label>
-      <label className="amount">
-        <span className="hidden">Amount</span>
-        <input
-          type="number"
-          inputMode="decimal"
-          min="0.01"
-          step="0.01"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-        />
-        {session.currency}
-      </label>
+      <div className="order">
+        <Payee label="Pay" value={payee} onChange={(typed) => onPayee(typed.trim())} />
+        <label className="amount">
+          <span className="hidden">Amount</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+          {session.currency}
+        </label>
 
-      <div className="decision">
-        {entry && <Stamp entry={entry} />}
-        {isAddress(payee) ? (
-          <p>
-            This is a bare address, not a domain. You can try to pay it. The account checks every
-            payment, whatever this page allows.
-          </p>
-        ) : current ? (
-          <Status supplier={current} session={session} company={company} />
-        ) : (
-          <p>{working ? `${busy}…` : "Enter the domain of the supplier you want to pay."}</p>
-        )}
-        {address !== undefined && (
-          <button className="primary" disabled={working || !(value > 0)}>
-            {working ? `${busy}…` : `Pay ${value.toLocaleString()} ${session.currency}`}
-          </button>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {error && isDomain(payee) && !current && (
-          <button type="button" disabled={working} onClick={() => company.select(payee)}>
-            Try again
-          </button>
-        )}
+        <div className="decision">
+          {entry && <Stamp entry={entry} />}
+          {isAddress(payee) ? (
+            <p>
+              This is a bare address, not a domain. You can try to pay it. The account checks every
+              payment, whatever this page allows.
+            </p>
+          ) : current ? (
+            <Status supplier={current} session={session} company={company} />
+          ) : (
+            <p>{working ? `${busy}…` : "Enter the domain of the supplier you want to pay."}</p>
+          )}
+          {address !== undefined && (
+            <button className="primary" disabled={working || !(value > 0)}>
+              {working ? `${busy}…` : `Pay ${value.toLocaleString()} ${session.currency}`}
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {error && isDomain(payee) && !current && (
+            <button type="button" disabled={working} onClick={() => company.select(payee)}>
+              Try again
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="seal">
+        <Rosette address={published ?? ""} signed={proven ? 6 : 0} />
+        <p>
+          {isAddress(payee) ? (
+            "No signatures. Anyone can send you an address."
+          ) : published ? (
+            <span className="address">{short(published)}</span>
+          ) : (
+            "No address yet"
+          )}
+        </p>
       </div>
       {current && "steps" in current.lookup && (
-        <Proof domain={current.domain} transaction={proofs[current.domain]} />
+        <Proof
+          domain={current.domain}
+          address={published ?? current.domain}
+          root={session.root}
+          proven={proven}
+          transaction={proofs[current.domain]}
+        />
       )}
     </form>
   );
@@ -107,6 +118,15 @@ export function PaymentSlip({ company, session, payee, onPayee }: Props) {
 
 const addressOf = (supplier: Supplier | undefined) =>
   typeof supplier?.onStellar === "object" ? supplier.onStellar.address : undefined;
+
+/** Whether a contract has checked what the domain publishes now. */
+function isProven({ lookup, onStellar }: Supplier, transaction: string | undefined): boolean {
+  if (!("steps" in lookup)) return false;
+  // The account does not say anything about a domain it does not pay, but a
+  // proof made here went through.
+  if (typeof onStellar !== "object") return transaction !== undefined;
+  return lookup.status === "published" && lookup.address === onStellar.address;
+}
 
 /** Says where the domain stands, and offers the next step if there is one. */
 function Status({
@@ -209,10 +229,20 @@ function Status({
         <section className="change" role={waiting > 0 ? "alert" : undefined}>
           <h2>{domain} changed its address</h2>
           <dl>
-            <dt>Old</dt>
-            <dd className="address">{short(known.before)}</dd>
-            <dt>New</dt>
-            <dd className="address">{short(onStellar.address)}</dd>
+            <div>
+              <dt>Old</dt>
+              <dd>
+                <Rosette address={known.before} signed={6} />
+                <span className="address">{short(known.before)}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>New</dt>
+              <dd>
+                <Rosette address={onStellar.address} signed={6} />
+                <span className="address">{short(onStellar.address)}</span>
+              </dd>
+            </div>
           </dl>
           <p>
             {waiting > 0
