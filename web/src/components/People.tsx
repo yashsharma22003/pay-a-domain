@@ -3,6 +3,7 @@ import type { CompanyRecord } from "client";
 import { isAddress } from "../text.ts";
 import type { CompanyView } from "../useCompany.ts";
 import { useWallet } from "../wallet.tsx";
+import { Progress } from "./Progress.tsx";
 
 /** Who may do what. The admin can let clerks in and take them out. */
 export function People({ company, record }: { company: CompanyView; record: CompanyRecord }) {
@@ -53,7 +54,7 @@ export function People({ company, record }: { company: CompanyView; record: Comp
           className="inline"
           onSubmit={(event) => {
             event.preventDefault();
-            void company.addClerk(clerk).then(() => setClerk(""));
+            void company.addClerk(clerk).then((done) => done && setClerk(""));
           }}
         >
           <label className="field">
@@ -71,6 +72,7 @@ export function People({ company, record }: { company: CompanyView; record: Comp
           <button disabled={working || !isAddress(clerk) || known}>Add</button>
         </form>
       )}
+      <Progress company={company} of="people" />
     </section>
   );
 }

@@ -20,6 +20,8 @@ export const server = new rpc.Server("https://soroban-testnet.stellar.org");
 /** About five minutes. */
 const APPROVAL_LEDGERS = 60;
 const TIMEOUT_SECONDS = 60;
+/** For clocks that differ a little, and for the last ledger to close. */
+const LEDGER_MARGIN_MS = 15_000;
 /**
  * The most to pay for a place in a ledger: 0.2 test XLM, in stroops. The
  * network charges only what it takes to get in, but at the minimum bid a
@@ -262,19 +264,53 @@ function approveAs(
 }
 
 function succeeded(done: rpc.Api.GetTransactionResponse) {
+  if (done.status === rpc.Api.GetTransactionStatus.NOT_FOUND) {
+    throw new Error("The network did not take this in time, so nothing happened. Try again.");
+  }
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`Transaction ${done.txHash}: ${done.status}`);
   }
   return done;
 }
 
-/** Sends a transaction and waits until it is on the ledger, failed or not. */
-async function finish(tx: Transaction) {
-  const { hash, status, errorResult } = await server.sendTransaction(tx);
-  if (status !== "PENDING") {
-    throw new Error(`Not accepted: ${status} ${JSON.stringify(errorResult?.toJson())}`);
+/** The network answered, and it will not take the transaction. */
+class NotAccepted extends Error {}
+
+/**
+ * Sends a transaction and waits until it is on the ledger, failed or not. A
+ * request that gets no answer does not end the wait: the transaction may have
+ * arrived, and a person who is told to try again could pay twice.
+ */
+async function finish(tx: Transaction): Promise<rpc.Api.GetTransactionResponse> {
+  const hash = toHex(tx.hash());
+  // After this the network can no longer take it, so "not found" is final.
+  const end = Number(tx.timeBounds!.maxTime) * 1000 + LEDGER_MARGIN_MS;
+  let sent = false;
+  let unanswered = false;
+  for (;;) {
+    const late = Date.now() > end;
+    try {
+      if (!sent && !late) {
+        const { status, errorResult } = await server.sendTransaction(tx);
+        // If an earlier try did arrive, the network refuses the second one.
+        if (status !== "PENDING" && !unanswered) {
+          throw new NotAccepted(`Not accepted: ${status} ${JSON.stringify(errorResult?.toJson())}`);
+        }
+        sent = true;
+      }
+      const found = await server.getTransaction(hash);
+      if (found.status !== rpc.Api.GetTransactionStatus.NOT_FOUND || late) return found;
+    } catch (error) {
+      if (error instanceof NotAccepted) throw error;
+      if (late) {
+        throw new Error(
+          `The network stopped answering, so this may have gone through. Look up transaction ${hash} before you try again.`,
+        );
+      }
+      unanswered = true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  return server.pollTransaction(hash, { attempts: TIMEOUT_SECONDS });
 }
 
 /** Replaces one account by another wherever a ledger key names it. */

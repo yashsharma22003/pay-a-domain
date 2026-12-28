@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { type CompanyRecord, deployment } from "client";
 import { ROOT } from "../dns.ts";
-import { contractUrl, currencyOf, duration, isAddress, isDomain, money, short, units } from "../text.ts";
+import { cleaned, contractUrl, currencyOf, duration, isAddress, isDomain, money, short, units } from "../text.ts";
 import { type CompanyView, domainsOf, paymentsOf } from "../useCompany.ts";
 import { useNow } from "../useNow.ts";
 import { ConnectWallet } from "./Header.tsx";
@@ -22,8 +22,10 @@ interface Props {
 const LEDGER_LAG_MS = 6_000;
 const DAY_MS = 86_400_000;
 
-export function PaymentSlip({ company, record, payee, onPayee }: Props) {
-  const { supplier, busy, error, attempt, roles, history = [] } = company;
+export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
+  const payee = isAddress(typed) ? typed : cleaned(typed);
+  const { supplier, busy, attempt, roles, history = [] } = company;
+  const error = company.part === "slip" ? company.error : undefined;
   const [amount, setAmount] = useState("");
   const now = useNow();
   const working = busy !== undefined;
@@ -61,7 +63,7 @@ export function PaymentSlip({ company, record, payee, onPayee }: Props) {
   return (
     <form className="slip" onSubmit={submit}>
       <div className="order">
-        <Payee label="Pay" value={payee} onChange={(typed) => onPayee(typed.trim())} />
+        <Payee label="Pay" value={typed} onChange={(text) => onPayee(text.trim())} />
         {isClerk && (
           <label className="amount">
             <span className="hidden">Amount</span>

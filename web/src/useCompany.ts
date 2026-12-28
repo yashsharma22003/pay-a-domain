@@ -19,6 +19,8 @@ import { useAction } from "./useAction.ts";
 import { useWallet } from "./wallet.tsx";
 
 export type Role = "admin" | "clerk" | "visitor";
+/** Parts of the page with buttons. Each reports on its own actions. */
+export type Part = "slip" | "money" | "people";
 
 /** What is known about the domain on the payment slip. */
 export interface Supplier {
@@ -46,7 +48,8 @@ const REFRESH_MS = 15_000;
 /** One company, as the ledger has it, and what the connected wallet may do. */
 export function useCompany(account: string) {
   const { signer } = useWallet();
-  const { busy, error, run, say } = useAction();
+  const { busy, error, run: act, say } = useAction();
+  const [part, setPart] = useState<Part>("slip");
   const [record, setRecord] = useState<CompanyRecord>();
   const [history, setHistory] = useState<CompanyEvent[]>();
   const [problem, setProblem] = useState<string>();
@@ -112,6 +115,11 @@ export function useCompany(account: string) {
     if (latest.current === domain) setSupplier(found);
   }
 
+  const run = (label: string, action: () => Promise<unknown>, from: Part = "slip") => {
+    setPart(from);
+    return act(label, action);
+  };
+
   const select = (domain: string) => run("Reading the domain’s DNS", () => show(domain));
 
   const clear = () => {
@@ -163,33 +171,39 @@ export function useCompany(account: string) {
       await show(domain);
     });
 
+  /**
+   * Shows the result of something that is on the ledger already. It must not
+   * look as if that had failed, and the page refreshes again by itself.
+   */
+  const reload = () => refresh().catch(console.error);
+
   const pay = (address: string, amount: number) =>
     run("Sign the payment in your wallet. The account then decides", async () => {
       setAttempt(undefined);
       setAttempt({ address, payment: await company!.pay(address, units(amount)) });
-      await refresh();
+      await reload();
     });
 
   const deposit = (amount: number) =>
     run("Sign the deposit in your wallet", async () => {
       await transfer(signer!, record!.token, account, units(amount));
-      await refresh();
-    });
+      await reload();
+    }, "money");
 
   const addClerk = (address: string) =>
     run("Sign in your wallet to add the clerk", async () => {
       await company!.addClerk(address);
-      await refresh();
-    });
+      await reload();
+    }, "people");
 
   const removeClerk = (id: number) =>
     run("Sign in your wallet to remove the clerk", async () => {
       await company!.removeClerk(id);
-      await refresh();
-    });
+      await reload();
+    }, "people");
 
   return {
-    account, record, history, problem, roles, supplier, attempt, busy, error,
+    account, record, history, problem, roles, supplier, attempt, busy, error, part,
     select, clear, approve, stop, update, renew, pay, deposit, addClerk, removeClerk,
     forget: () => setAttempt(undefined),
     retry: () => void run("Reading the ledger", refresh),

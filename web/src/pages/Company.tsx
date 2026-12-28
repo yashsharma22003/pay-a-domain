@@ -4,6 +4,7 @@ import { ConnectWallet, Header } from "../components/Header.tsx";
 import { People } from "../components/People.tsx";
 import { Payments } from "../components/Payments.tsx";
 import { PaymentSlip } from "../components/PaymentSlip.tsx";
+import { Progress } from "../components/Progress.tsx";
 import { CopyButton } from "../components/Share.tsx";
 import { PrepareWallet, USDC_FAUCET, useWalletState } from "../components/TestMoney.tsx";
 import { remember } from "../opened.ts";
@@ -127,7 +128,7 @@ function Money({ company, record }: { company: CompanyView; record: CompanyRecor
             className="inline"
             onSubmit={(event) => {
               event.preventDefault();
-              void company.deposit(Number(amount)).then(() => setAmount(""));
+              void company.deposit(Number(amount)).then((done) => done && setAmount(""));
             }}
           >
             <label className="field">
@@ -143,6 +144,7 @@ function Money({ company, record }: { company: CompanyView; record: CompanyRecor
             </label>
             <button disabled={company.busy !== undefined || !(Number(amount) > 0)}>Add it</button>
           </form>
+          <Progress company={company} of="money" />
           {currency === "USDC" && (
             <p className="note">
               Circle gives away test USDC at <a href={USDC_FAUCET}>faucet.circle.com</a>. Have it

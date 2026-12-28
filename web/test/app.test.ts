@@ -84,12 +84,23 @@ test("each role does its part, and the thief gets nothing", async () => {
     await admin.page.getByLabel("XLM, Stellar’s own coin").check();
     await admin.press("Open the account");
     await admin.page.waitForURL(/#\/company\/C/);
-    await admin.page.getByLabel("Add money from your wallet, in XLM").fill("1000");
+    const money = admin.page.locator("section", { has: admin.page.getByRole("heading", { name: "Money" }) });
+    const deposit = admin.page.getByLabel("Add money from your wallet, in XLM");
+    await deposit.fill("1000");
+    // A declined signature is explained beside the button, and the amount stays.
+    const declines = (value: boolean) =>
+      admin.page.evaluate((value) => void Object.assign(globalThis, { declines: value }), value);
+    await declines(true);
+    await admin.press("Add it");
+    await money.getByRole("alert").filter({ hasText: "You did not sign this" }).waitFor();
+    assert.equal(await deposit.inputValue(), "1000");
+    await declines(false);
     await admin.press("Add it");
     await admin.page.getByText("1,000 XLM in the account").waitFor();
   };
   await Promise.all([getPaid(), openCompany()]);
-  await admin.page.getByPlaceholder("supplier.com").fill(domain);
+  // A pasted web address will do.
+  await admin.page.getByPlaceholder("supplier.com").fill(`https://www.${domain.toUpperCase()}/`);
   await admin.press(`Approve ${domain}`);
   await admin.page.getByText("It is new, so the account waits").waitFor();
 
@@ -104,9 +115,19 @@ test("each role does its part, and the thief gets nothing", async () => {
   await clerk.open(`${company}/${domain}`);
   await connect(clerk);
   await clerk.page.getByLabel("Amount").fill("100");
+  // The payment arrives, but the connection drops before the answer does. The
+  // app must not tell the clerk to pay again.
+  let dropped = 0;
+  await clerk.page.route("https://soroban-testnet.stellar.org/**", async (route) => {
+    if (dropped > 0 || !route.request().postData()?.includes('"sendTransaction"')) return route.fallback();
+    dropped++;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
   await clerk.press("Pay 100 XLM");
   const answer = clerk.page.locator(".answer");
   await answer.getByText("Paid").waitFor();
+  assert.equal(dropped, 1);
   await clerk.page.getByPlaceholder("supplier.com").fill(thiefKey.publicKey());
   await clerk.press("Pay 100 XLM");
   await answer.getByText("Refused").waitFor();
