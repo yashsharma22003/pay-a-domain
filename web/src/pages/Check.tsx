@@ -264,6 +264,7 @@ function Verdict({ domain, result, owner }: { domain: string; result: Readiness;
         <>
           <h2>Almost: its record has a mistake</h2>
           <p>{result.problem}</p>
+          <p>If it was corrected just now, the old text can still show up here for up to an hour.</p>
         </>
       );
     case "unsigned":

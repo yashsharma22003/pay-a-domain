@@ -117,7 +117,7 @@ function read(content: Content): Proposal {
     called.type !== "sorobanAuthorizedFunctionTypeContractFn" ||
     subInvocations.length > 0
   ) {
-    throw new Error("This is not a complete proposal.");
+    throw new Error("This link is not complete. Copy it again from the admin who sent it.");
   }
   const { contractAddress, functionName, args } = called.contractFn;
   return {
@@ -139,7 +139,7 @@ function contentOf(text: string): Content {
   try {
     content = JSON.parse(atob(text.replaceAll("-", "+").replaceAll("_", "/")));
   } catch {
-    throw new Error("This is not a complete proposal.");
+    throw new Error("This link is not complete. Copy it again from the admin who sent it.");
   }
   const { entry, rule, validUntil, signatures } = content;
   if (
@@ -148,7 +148,7 @@ function contentOf(text: string): Content {
     typeof validUntil !== "number" ||
     !Array.isArray(signatures)
   ) {
-    throw new Error("This is not a complete proposal.");
+    throw new Error("This link is not complete. Copy it again from the admin who sent it.");
   }
   return { entry, rule, validUntil, signatures };
 }
