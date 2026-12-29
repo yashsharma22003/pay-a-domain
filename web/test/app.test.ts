@@ -38,6 +38,9 @@ async function person(key?: Keypair) {
   }
   await context.route("**/records.json", (route) => route.fulfill({ json: records }));
   const page = await context.newPage();
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error(message.text());
+  });
   // Every step waits for ledgers, and a new address for the waiting period.
   page.setDefaultTimeout(120_000);
   const press = (name: string | RegExp) =>

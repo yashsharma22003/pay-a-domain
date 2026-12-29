@@ -245,6 +245,12 @@ function Verdict({ domain, result, owner }: { domain: string; result: Readiness;
             {domain} has published <span className="address">{short(result.address)}</span>, and
             its signatures prove it.
           </p>
+          {result.behind && (
+            <p>
+              The DNS server asked just now still gives an earlier record. This address comes from
+              the newer one, which Stellar already has.
+            </p>
+          )}
         </>
       );
     case "no record":

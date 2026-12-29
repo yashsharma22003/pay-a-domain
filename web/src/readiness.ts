@@ -1,5 +1,5 @@
 /** Whether a real domain could be paid, and what is missing if not. */
-import { previewKeys, previewProof, type ProofError, type SignedStep } from "client";
+import { previewKeys, previewProof, type ProofError, resolve, type SignedStep } from "client";
 import {
   ChainError,
   fetchPaymentStep,
@@ -18,7 +18,8 @@ export type Readiness =
   /** Everything up to the payment record is fine. */
   | { status: "no record" }
   | { status: "bad record"; problem: string }
-  | { status: "ready"; address: string };
+  /** `behind`: DNS gave an earlier record, and this address is from the newer one on Stellar. */
+  | { status: "ready"; address: string; behind?: boolean };
 
 const RECORD_PROBLEMS: Partial<Record<ProofError, string>> = {
   InvalidPayment: "It does not follow the format.",
@@ -60,8 +61,11 @@ export async function readinessOf(domain: string): Promise<Readiness> {
 
   const steps = [...zone.sets, record];
   const refused = await previewProof("real", steps);
-  // Someone else submitted a newer record a moment ago, so this one is fine.
-  if (refused !== undefined && refused !== "OlderThanCurrent") {
+  if (refused === "OlderThanCurrent") {
+    const newest = await resolve("real", domain);
+    return { status: "ready", address: newest?.address ?? "none", behind: true };
+  }
+  if (refused !== undefined) {
     const problem =
       refused === "InvalidPayment" && hasStrayCharacters(steps)
         ? "There is a space, tab or quotation mark before or after its text, which the DNS provider may not show. Clear the field and type or paste the text again."

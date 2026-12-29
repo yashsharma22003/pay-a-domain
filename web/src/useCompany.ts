@@ -59,11 +59,13 @@ export function useCompany(account: string) {
   const [problem, setProblem] = useState<string>();
   const [supplier, setSupplier] = useState<Supplier>();
   const [attempt, setAttempt] = useState<Attempt>();
+  /** The last problem was only that the domain could not be read. */
+  const [unread, setUnread] = useState(false);
   /** What the other admins still have to sign. */
   const [proposal, setProposal] = useState<Proposal>();
   /** Only the newest look-up may set the supplier. */
   const latest = useRef("");
-  /** Looks again at the domain on the slip, unless someone is signing. */
+  /** Looks at the domain on the slip again, also if that failed, unless someone is signing. */
   const lookAgain = useRef<() => Promise<unknown>>(undefined);
 
   const refresh = useCallback(async () => {
@@ -143,14 +145,16 @@ export function useCompany(account: string) {
   }
 
   lookAgain.current =
-    company && supplier && !busy ? () => show(supplier.domain) : undefined;
+    company && latest.current && !busy ? () => show(latest.current) : undefined;
 
   const run = (label: string, action: () => Promise<unknown>, from: Part = "slip") => {
     setPart(from);
+    setUnread(false);
     return act(label, action);
   };
 
-  const select = (domain: string) => run("Reading the domain’s DNS", () => show(domain));
+  const select = async (domain: string) =>
+    setUnread(!(await run("Reading the domain’s DNS", () => show(domain))));
 
   const clear = () => {
     latest.current = "";
@@ -264,7 +268,7 @@ export function useCompany(account: string) {
     }, "money");
 
   return {
-    account, record, history, problem, roles, supplier, attempt, busy, error, part,
+    account, record, history, problem, roles, supplier, attempt, busy, error, unread, part,
     select, clear, approve, stop, update, renew, pay, deposit, addClerk, removeClerk,
     setLimit, removeOldLimit, proposal,
     forget: () => setAttempt(undefined),

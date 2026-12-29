@@ -115,7 +115,7 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
           {!isClerk && payable && company.roles.includes("admin") && (
             <p>You are an admin of this account. Its clerks make the payments.</p>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && !(company.unread && current) && <p role="alert">{error}</p>}
           {error && isDomain(payee) && !current && (
             <button type="button" disabled={working} onClick={() => company.select(payee)}>
               Try again

@@ -125,6 +125,23 @@ export async function fund(address: string): Promise<void> {
 }
 
 /**
+ * Asks a question again if no answer came. The public node drops requests when
+ * it is busy. Only for questions: a second transaction could pay twice.
+ */
+export async function patient<T>(question: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await question();
+    } catch (error) {
+      // The node's own answers, such as "not found", are not of this type.
+      const unanswered = error instanceof Error && !error.message.startsWith("Account not found");
+      if (!unanswered || attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+}
+
+/**
  * The SDK calls every failed look-up a missing account, even without a
  * connection. A second question that always has an answer tells them apart.
  */
@@ -132,7 +149,7 @@ export async function accountOf(address: string) {
   try {
     return await server.getAccount(address);
   } catch (error) {
-    await server.getLatestLedger();
+    await latestLedger();
     throw error;
   }
 }
@@ -204,7 +221,8 @@ export async function previewAuth(source: string, call: Call) {
   return { auth: result?.auth ?? [], ledger: latestLedger };
 }
 
-export const latestLedger = async () => (await server.getLatestLedger()).sequence;
+export const latestLedger = async () =>
+  (await patient(() => server.getLatestLedger())).sequence;
 
 export const invoke = (source: Signer, call: Call, acting?: ActingFor) =>
   send(source, operationFor(call), acting);
@@ -214,7 +232,7 @@ export async function read(call: Call): Promise<xdr.ScVal | undefined> {
   // A preview needs a source account, but not one that exists.
   const nobody = new Account(Keypair.random().publicKey(), "0");
   const tx = builderFor(nobody, [operationFor(call)]).build();
-  return checked(await server.simulateTransaction(tx)).result?.retval;
+  return checked(await patient(() => server.simulateTransaction(tx))).result?.retval;
 }
 
 /**
@@ -266,8 +284,10 @@ function builderFor(account: Account, operations: xdr.Operation[], fee = FEE_BID
 const builder = async (source: string, operations: xdr.Operation[], fee?: string) =>
   builderFor(await accountOf(source), operations, fee);
 
-const simulate = async (source: string, operation: xdr.Operation) =>
-  checked(await server.simulateTransaction((await builder(source, [operation])).build()));
+async function simulate(source: string, operation: xdr.Operation) {
+  const tx = (await builder(source, [operation])).build();
+  return checked(await patient(() => server.simulateTransaction(tx)));
+}
 
 function checked(preview: rpc.Api.SimulateTransactionResponse) {
   if (rpc.Api.isSimulationError(preview)) throw new Refused(preview);

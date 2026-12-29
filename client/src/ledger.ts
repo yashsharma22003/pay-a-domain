@@ -4,7 +4,17 @@
  */
 import { Contract, Operation, rpc, scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
 import { deployment, LEDGERS_PER_DAY, policyOf, type Root, USDC } from "./company.ts";
-import { accountOf, NETWORK, read, Refused, sendOwn, server, type Signer } from "./network.ts";
+import {
+  accountOf,
+  latestLedger,
+  NETWORK,
+  patient,
+  read,
+  Refused,
+  sendOwn,
+  server,
+  type Signer,
+} from "./network.ts";
 import { RULE } from "./smart-account.ts";
 import { address, list, symbol, toHex, u32 } from "./values.ts";
 
@@ -85,11 +95,11 @@ export async function readCompany(root: Root, account: string): Promise<CompanyR
       throw new NotACompany("The payments of this account do not follow the rules this app shows.");
     }
   }
-  const [limit, waitingPeriod, balance, { sequence }] = await Promise.all([
+  const [limit, waitingPeriod, balance, sequence] = await Promise.all([
     ask(deployment.spendingLimit, "get_spending_limit_data", u32(pay.id), address(account)),
     ask(policy, "waiting_period"),
     ask(token, "balance", address(account)),
-    server.getLatestLedger(),
+    latestLedger(),
   ]);
   const recent = limit.spending_history.filter(
     (entry: { ledger_sequence: number }) => entry.ledger_sequence > sequence - LEDGERS_PER_DAY,
@@ -169,41 +179,50 @@ export async function companyHistory(account: string): Promise<CompanyEvent[]> {
 const SEARCHED_LEDGERS = 10_000;
 const PAGE = 1_000;
 
-/** Searches everything a node keeps, in parallel. */
+/** What earlier searches found, and the ledger they reached. */
+const searched = new Map<string, { events: rpc.Api.EventResponse[]; upTo: number }>();
+/** Nodes behind one address can be a few ledgers apart, so those are searched twice. */
+const OVERLAP = 20;
+
+/** Searches everything a node keeps, in parallel, and later only what is new. */
 async function allEvents(contract: string, topics: string[]): Promise<rpc.Api.EventResponse[]> {
-  const { oldestLedger, latestLedger } = await server.getHealth();
+  const key = [contract, ...topics].join();
+  const known = searched.get(key) ?? { events: [], upTo: 0 };
+  const { oldestLedger, latestLedger: newest } = await patient(() => server.getHealth());
   const filters: rpc.Api.EventFilter[] = [
     { type: "contract", contractIds: [contract], topics: [topics] },
   ];
   // The oldest ledgers can disappear while the requests are on their way.
-  const first = oldestLedger + 50;
+  const first = Math.max(oldestLedger + 50, known.upTo - OVERLAP);
   const starts = [];
-  for (let start = first; start <= latestLedger; start += SEARCHED_LEDGERS) starts.push(start);
+  for (let start = first; start <= newest; start += SEARCHED_LEDGERS) starts.push(start);
   const parts = await Promise.all(
     starts.map(async (startLedger) => {
-      const endLedger = Math.min(startLedger + SEARCHED_LEDGERS, latestLedger + 1);
+      const endLedger = Math.min(startLedger + SEARCHED_LEDGERS, newest + 1);
       const found = [];
-      let page = await server.getEvents({ filters, startLedger, endLedger, limit: PAGE });
+      let page = await patient(() => server.getEvents({ filters, startLedger, endLedger, limit: PAGE }));
       for (;;) {
         found.push(...page.events);
         if (page.events.length < PAGE) return found;
-        page = await server.getEvents({ filters, cursor: page.cursor, limit: PAGE });
+        const { cursor } = page;
+        page = await patient(() => server.getEvents({ filters, cursor, limit: PAGE }));
       }
     }),
   );
   // A full page can run on into the next part.
-  const all = new Map(parts.flat().map((event) => [event.id, event]));
-  return [...all.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const all = new Map([...known.events, ...parts.flat()].map((event) => [event.id, event]));
+  const events = [...all.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  searched.set(key, { events, upTo: Math.max(newest, known.upTo) });
+  return events;
 }
 
 /** The domain an account knows an address by. Payments need this entry. */
 export async function linkedDomain(account: string, to: string): Promise<string | undefined> {
   const key = list(symbol("Domain"), address(account), address(to));
   try {
-    const { val } = await server.getContractData(
-      await policyOf(account),
-      key,
-      rpc.Durability.Persistent,
+    const policy = await policyOf(account);
+    const { val } = await patient(() =>
+      server.getContractData(policy, key, rpc.Durability.Persistent),
     );
     return val.type === "contractData" ? scValToNative(val.contractData.val) : undefined;
   } catch (error) {
@@ -217,7 +236,9 @@ const isNotFound = (error: unknown) =>
 
 async function wasmHash(contract: string): Promise<string | undefined> {
   if (!StrKey.isValidContract(contract)) return undefined;
-  const { entries } = await server.getLedgerEntries(new Contract(contract).getFootprint());
+  const { entries } = await patient(() =>
+    server.getLedgerEntries(new Contract(contract).getFootprint()),
+  );
   const data = entries[0]?.val;
   if (data?.type !== "contractData" || data.contractData.val.type !== "scvContractInstance") {
     return undefined;
