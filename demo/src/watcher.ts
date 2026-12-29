@@ -22,7 +22,7 @@ import {
   type SignedStep,
   type Signer,
 } from "client";
-import { expiresAt, publishedAddress } from "prover";
+import { expiresAt, publishedAddress, signedAt } from "prover";
 
 const HOUR = 60 * 60;
 const LONGEST_BINDING = 7 * 24 * HOUR;
@@ -153,11 +153,15 @@ export class Watcher {
     const { steps, current } = look;
     // Anyone may have submitted a change, even one that DNS shows no longer.
     if (current !== undefined) yield* this.#compare(domain, current.address);
-    const address = publishedAddress(steps);
+    // For an hour after a change, DNS can still give the record before it.
+    const isOld = current !== undefined && signedAt(steps) * 1000 < current.signedAt.getTime();
+    const address = isOld ? current.address : publishedAddress(steps);
     if (address === undefined) throw new Error("no payment record for testnet");
 
     const published = { address, expiresAt: expiresAt(steps) };
-    const why = whyProve(published, current, this.#sent.get(domain), Date.now() / 1000);
+    const why = isOld
+      ? undefined
+      : whyProve(published, current, this.#sent.get(domain), Date.now() / 1000);
     const done = (did: "proved" | "linked", why: string, { hash }: Receipt) =>
       ({ domain, did, why, hash }) as const;
     if (why !== undefined) {

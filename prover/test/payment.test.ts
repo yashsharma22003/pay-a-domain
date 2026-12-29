@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expiresAt, hasStrayCharacters, publishedAddress } from "../src/payment.ts";
+import { expiresAt, hasStrayCharacters, publishedAddress, signedAt } from "../src/payment.ts";
 
 const ACCOUNT = `G${"A".repeat(55)}`;
 const WALLET = `C${"B".repeat(55)}`;
@@ -10,6 +10,7 @@ function step(expiration: number, ...texts: string[]) {
   const rrsig = Buffer.alloc(18);
   rrsig.writeUInt32BE(expiration, 8);
   const records = texts.map((text) => Buffer.from(`\x0c_stellar-pay${text}`, "latin1"));
+  rrsig.writeUInt32BE(expiration - 5, 12);
   return { data: Buffer.concat([rrsig, ...records]).toString("hex") };
 }
 
@@ -33,4 +34,8 @@ test("characters that came along when the text was copied are noticed", () => {
 
 test("a chain expires with its first signature", () => {
   assert.equal(expiresAt([step(30), step(10), step(20)]), 10);
+});
+
+test("the last step says when the record was signed", () => {
+  assert.equal(signedAt([step(30), step(20)]), 15);
 });

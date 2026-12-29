@@ -14,6 +14,7 @@ const published = (address: string, hours: number) => ({ address, expiresAt: NOW
 const holds = (address: string, hours: number) => ({
   address,
   expiresAt: new Date((NOW + hours * HOUR) * 1000),
+  signedAt: new Date(0),
 });
 
 test("a change in DNS is submitted at once", () => {
@@ -39,6 +40,7 @@ function world() {
   const state = {
     dns: OLD,
     held: undefined as string | undefined,
+    signedAt: new Date(0),
     payableFrom: new Date(0),
     approved: true,
   };
@@ -49,7 +51,8 @@ function world() {
     account: "C",
     source: async (domain) => signTestChain(domain, state.dns),
     stellar: {
-      resolve: async () => (state.held === undefined ? undefined : holds(state.held, 1e6)),
+      resolve: async () => 
+        state.held === undefined ? undefined : { ...holds(state.held, 1e6), signedAt: state.signedAt },
       prove: async () => {
         state.held = state.dns === "none" ? undefined : state.dns;
         return receipt;
@@ -100,6 +103,17 @@ test("a change that someone else submitted is warned about too", async () => {
   state.payableFrom = LATER;
   const [change] = await warnings();
   assert.deepEqual(change, { from: FIRST, to: THIEF, payableFrom: LATER });
+});
+
+test("a DNS answer from before a change is not submitted", async () => {
+  const { state, round } = world();
+  state.dns = FIRST;
+  state.held = SECOND;
+  state.signedAt = LATER;
+  const [linked] = await round();
+  assert.equal(linked?.did === "linked" && linked.why, SECOND);
+  assert.deepEqual(await round(), [{ domain: "acme.test", did: "nothing", why: SECOND }]);
+  assert.equal(state.held, SECOND);
 });
 
 test("stopping payments first does not hide a change", async () => {

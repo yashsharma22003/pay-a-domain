@@ -57,6 +57,10 @@ export function explain(cause: unknown): string {
   if (/trustline entry is missing/.test(cause.message)) {
     return "The receiving wallet does not accept this currency yet. Its owner has to allow it first.";
   }
+  // OlderThanCurrent, from the registry
+  if (/Error\(Contract, #53\)/.test(cause.message)) {
+    return "Stellar already has a newer record of this domain. DNS can lag behind by an hour.";
+  }
   // The first line says what happened. The rest is a log for developers.
   return cause.message.split("\n")[0]!;
 }

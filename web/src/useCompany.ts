@@ -13,8 +13,10 @@ import {
   prove,
   readCompany,
   type Reason,
+  resolve,
   transfer,
 } from "client";
+import { signedAt } from "prover";
 import { type Lookup, lookUp, ROOT } from "./dns.ts";
 import { explain, units } from "./text.ts";
 import { useAction } from "./useAction.ts";
@@ -61,6 +63,8 @@ export function useCompany(account: string) {
   const [proposal, setProposal] = useState<Proposal>();
   /** Only the newest look-up may set the supplier. */
   const latest = useRef("");
+  /** Looks again at the domain on the slip, unless someone is signing. */
+  const lookAgain = useRef<() => Promise<unknown>>(undefined);
 
   const refresh = useCallback(async () => {
     const [record, history] = await Promise.all([
@@ -75,7 +79,7 @@ export function useCompany(account: string) {
 
   useEffect(() => {
     const load = () =>
-      refresh().catch((cause: unknown) => {
+      (lookAgain.current ?? refresh)().catch((cause: unknown) => {
         console.error(cause);
         setProblem(explain(cause));
         // Nothing will change about a wrong address.
@@ -107,11 +111,21 @@ export function useCompany(account: string) {
   );
 
   async function look(domain: string): Promise<Supplier> {
-    const [lookup, onStellar, { history }] = await Promise.all([
+    const [answer, onStellar, newest, { history }] = await Promise.all([
       lookUp(domain),
       company!.payee(domain),
+      resolve(ROOT, domain),
       refresh(),
     ]);
+    // For an hour after a change, DNS can still give an older record than
+    // the one on Stellar.
+    const isOld =
+      newest !== undefined &&
+      "steps" in answer &&
+      signedAt(answer.steps) * 1000 < newest.signedAt.getTime();
+    const lookup: Lookup = isOld
+      ? { status: "published", address: newest.address, steps: answer.steps }
+      : answer;
     const address = typeof onStellar === "object" ? onStellar.address : undefined;
     return {
       domain,
@@ -127,6 +141,9 @@ export function useCompany(account: string) {
     const found = await look(domain);
     if (latest.current === domain) setSupplier(found);
   }
+
+  lookAgain.current =
+    company && supplier && !busy ? () => show(supplier.domain) : undefined;
 
   const run = (label: string, action: () => Promise<unknown>, from: Part = "slip") => {
     setPart(from);
@@ -257,12 +274,27 @@ export function useCompany(account: string) {
 
 /** Domains that came up in the last week, the newest first. */
 export function domainsOf(history: CompanyEvent[]) {
-  const states = new Map<string, "approved" | "stopped">();
-  for (const { domain, type } of history) {
-    states.delete(domain);
-    states.set(domain, type === "removed" ? "stopped" : "approved");
+  const domains = new Map<string, DomainRow>();
+  for (const event of history) {
+    const { domain, type } = event;
+    const row = domains.get(domain) ?? { domain, state: "approved" };
+    row.state = type === "removed" ? "stopped" : "approved";
+    if (event.type === "linked") {
+      if (row.address !== undefined && row.address !== event.address) row.changedAt = event.time;
+      row.address = event.address;
+    }
+    domains.delete(domain);
+    domains.set(domain, row);
   }
-  return [...states].map(([domain, state]) => ({ domain, state })).reverse();
+  return [...domains.values()].reverse();
+}
+
+interface DomainRow {
+  domain: string;
+  state: "approved" | "stopped";
+  address?: string;
+  /** When the account was told about a different address than before. */
+  changedAt?: Date;
 }
 
 export const paymentsOf = (history: CompanyEvent[]) =>

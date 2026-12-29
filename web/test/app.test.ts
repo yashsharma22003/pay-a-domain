@@ -139,16 +139,17 @@ test("each role does its part, and the thief gets nothing", async () => {
   await supplier.press("Check it on Stellar");
   await supplier.press("Put it on Stellar");
   await supplier.page.getByText("The proof is on Stellar").waitFor();
-  await admin.page.reload();
-  await admin.page.getByPlaceholder("supplier.com").fill(domain);
-  await admin.press("Check it on Stellar");
+  await clerk.page.getByPlaceholder("supplier.com").fill(domain);
+  await clerk.press("Check it on Stellar");
+  await visitor.page.getByText("New address. Check it").waitFor();
+  // The admin's page has been open all along, and has to notice by itself.
   const warning = admin.page.getByRole("alert").filter({ hasText: "changed its address" });
   await warning.waitFor();
   await warning.getByRole("button", { name: `Stop paying ${domain}` }).click();
   await admin.page.getByText("The company has not approved this domain.").waitFor();
 
   // The visitor's page follows by itself.
-  await visitor.page.getByText("Stopped").waitFor();
+  await visitor.page.getByText("Stopped", { exact: true }).waitFor();
   assert.match(await visitor.page.locator(".stubs li").innerText(), new RegExp(`^100 XLM\\s+${domain}`));
 });
 

@@ -79,6 +79,8 @@ export interface SignedStep {
 export interface Binding {
   address: string;
   expiresAt: Date;
+  /** When the domain signed the record. */
+  signedAt: Date;
 }
 
 export interface Payee {
@@ -207,7 +209,13 @@ export const previewKeys = (steps: SignedStep[]): Promise<ProofError | undefined
 export async function resolve(root: Root, domain: string): Promise<Binding | undefined> {
   const call = { contract: deployment.registries[root], method: "resolve", args: [text(domain)] };
   const binding = scValToNative((await read(call))!);
-  return binding ? { address: binding.address, expiresAt: date(binding.expires_at) } : undefined;
+  return binding
+    ? {
+        address: binding.address,
+        expiresAt: date(binding.expires_at),
+        signedAt: date(binding.signed_at),
+      }
+    : undefined;
 }
 
 /** Tells an account which domain a proven address belongs to. Anyone may. */

@@ -10,6 +10,7 @@ import { CopyButton } from "../components/Share.tsx";
 import { PrepareWallet, USDC_FAUCET, useWalletState } from "../components/TestMoney.tsx";
 import { remember } from "../opened.ts";
 import { contractUrl, currencyOf, duration, money } from "../text.ts";
+import { useNow } from "../useNow.ts";
 import { type CompanyView, domainsOf, useCompany } from "../useCompany.ts";
 import { companyUrl, shareable } from "../useRoute.ts";
 import { useWallet } from "../wallet.tsx";
@@ -57,7 +58,7 @@ export function CompanyPage({ account, payee: linked }: { account: string; payee
       </main>
       <aside className="outside">
         {company.proposal && <ForOthers proposal={company.proposal} admins={record.admins} />}
-        <Suppliers company={company} onShow={show} />
+        <Suppliers company={company} record={record} onShow={show} />
         <Money company={company} record={record} />
         <People company={company} record={record} />
       </aside>
@@ -65,8 +66,18 @@ export function CompanyPage({ account, payee: linked }: { account: string; payee
   );
 }
 
-function Suppliers({ company, onShow }: { company: CompanyView; onShow(domain: string): void }) {
+interface SuppliersProps {
+  company: CompanyView;
+  record: CompanyRecord;
+  onShow(domain: string): void;
+}
+
+function Suppliers({ company, record, onShow }: SuppliersProps) {
   const domains = domainsOf(company.history ?? []);
+  const now = useNow();
+  /** Still time to stop a payment to an address that nobody expected. */
+  const isNew = (changedAt?: Date) =>
+    changedAt !== undefined && now < changedAt.getTime() + record.waitingPeriod;
   return (
     <section className="dns">
       <h2>Suppliers</h2>
@@ -79,12 +90,18 @@ function Suppliers({ company, onShow }: { company: CompanyView; onShow(domain: s
         </p>
       ) : (
         <ul className="rows">
-          {domains.map(({ domain, state }) => (
+          {domains.map(({ domain, state, changedAt }) => (
             <li key={domain}>
               <button className="link domain" onClick={() => onShow(domain)}>
                 {domain}
               </button>
-              <span>{state === "approved" ? "Approved" : "Stopped"}</span>
+              {state === "stopped" ? (
+                <span>Stopped</span>
+              ) : isNew(changedAt) ? (
+                <strong role="alert">New address. Check it</strong>
+              ) : (
+                <span>Approved</span>
+              )}
             </li>
           ))}
         </ul>

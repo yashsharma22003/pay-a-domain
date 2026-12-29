@@ -26,6 +26,12 @@ export function hasStrayCharacters(steps: Signed[]): boolean {
   return /[ \t\r\n"']v=sp1;/.test(text) || /addr=(?:[GC][A-Z2-7]{55}|none)[ \t\r\n"']/.test(text);
 }
 
+/** Unix time at which the domain signed its payment record. */
+export function signedAt(steps: Signed[]): number {
+  const INCEPTION = 12; // offset in RRSIG data
+  return Buffer.from(steps.at(-1)!.data, "hex").readUInt32BE(INCEPTION);
+}
+
 /** Unix time at which the first signature of a chain expires. */
 export function expiresAt(steps: Signed[]): number {
   const EXPIRATION = 8; // offset in RRSIG data
