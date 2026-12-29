@@ -28,10 +28,14 @@ function base64Url(data: Buffer): string {
   return data.toString("base64").replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-/** Public resolvers drop a request now and then, so one failure is not final. */
+/**
+ * Public resolvers drop a request now and then, so one failure is not final.
+ * Without "no-store", a browser repeats an old answer after the record changed.
+ */
 async function fetchTwice(url: URL): Promise<Response> {
   const attempt = () =>
     fetch(url, {
+      cache: "no-store",
       headers: { accept: "application/dns-message" },
       signal: AbortSignal.timeout(15_000),
     });
