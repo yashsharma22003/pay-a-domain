@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
-    "live": "node src/live.ts",
     "watch": "node src/watch.ts",
     "typecheck": "tsc",
     "test": "node --test 'test/*.test.ts'"
