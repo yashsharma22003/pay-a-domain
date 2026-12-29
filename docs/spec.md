@@ -136,7 +136,7 @@ There is no admin and no upgrade function. In version 1 a new root key means dep
 2. The call is `transfer` on the rule's token, from this account, with a positive amount. `approve`, `burn` and everything else are refused.
 3. The recipient is linked to a domain that is still approved. Muxed addresses are reduced to their base address first.
 4. The Registry still resolves that domain to this address, and it has not expired.
-5. The waiting period is over: 48 hours suggested, 60 seconds in the demo. It runs from the later of two moments: when the Registry first saw the address, and when the account approved the domain. Without the second, a wrongly approved domain whose address was proven long ago could be paid at once.
+5. The waiting period is over: a day or more for a company, 60 seconds in the demo. On testnet there is one policy for each. It runs from the later of two moments: when the Registry first saw the address, and when the account approved the domain. Without the second, a wrongly approved domain whose address was proven long ago could be paid at once.
 
 OpenZeppelin's existing spending limit policy sits on the same rule, so a stolen clerk key cannot drain the account to a real supplier.
 

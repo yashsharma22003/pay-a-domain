@@ -4,7 +4,7 @@ Each role has its own entry point and its own wallet. The app holds no keys. The
 
 `make browser-test` runs the first four journeys on testnet, in four separate browsers. It replaces the wallet extension and DNS with stand-ins. The status lines below say what has also been done without them.
 
-Those runs used the real Varial extension, built from its public source, in two browser profiles with a wallet each. They were driven by a script on 28 December 2026 and left two accounts on testnet: [`CDKGP2J3...XAV5`](https://stellar.expert/explorer/testnet/contract/CDKGP2J3FO3IUYAJHMP4JJBPW4DLFQZINJBE74JGPCPFFUEVXICYXAV5) and [`CBKADNN7...GULS`](https://stellar.expert/explorer/testnet/contract/CBKADNN7J6OI2UZZ6MGARXXZQ5OL2JQNAUWLFE2YD2X6I4YJEUM6GULS).
+Those runs used the real Varial extension, built from its public source, in two browser profiles with a wallet each. They were driven by a script on 28 and 29 December 2026 and left three accounts on testnet: [`CDKGP2J3...XAV5`](https://stellar.expert/explorer/testnet/contract/CDKGP2J3FO3IUYAJHMP4JJBPW4DLFQZINJBE74JGPCPFFUEVXICYXAV5), [`CBKADNN7...GULS`](https://stellar.expert/explorer/testnet/contract/CBKADNN7J6OI2UZZ6MGARXXZQ5OL2JQNAUWLFE2YD2X6I4YJEUM6GULS) and [`CAKZTOLC...GQX3`](https://stellar.expert/explorer/testnet/contract/CAKZTOLCB43LZS3IO76KVKSCZZW2XZ4T5VAXAVKHETHBRKZTOYSVGQX3).
 
 ## Supplier
 
@@ -30,16 +30,18 @@ Those runs used the real Varial extension, built from its public source, in two 
 - **Brings:** a wallet
 - **Role enforced by:** the account contract
 
-1. Names the clerks, the currency and the daily limit, and signs once to open the account.
+1. Names the clerks, the currency, the daily limit, the waiting period and any other admins, and signs once to open the account.
 2. Adds money from the wallet.
 3. Approves a supplier's domain. A name close to an approved one gets a warning.
 4. Sends the company's link to the clerk.
 
-**Later:** adds and removes clerks. When a supplier's address changes, the page shows the old and the new one, the time left, and a button to stop the domain.
+**With several admins:** each action needs all of them. The first one signs in the app and gets a link. Each of the others opens it in their own browser, reads what it does and signs with their own wallet. The last signature sends it. A link works for about a day.
 
-**When it goes wrong:** the page needs an account with one admin. With several, each action needs all their signatures, which it cannot collect yet. A lost admin key cannot be replaced, so the page tells the admin to keep a backup.
+**Later:** adds and removes clerks, and changes the daily limit. When a supplier's address changes, the page shows the old and the new one, the time left, and a button to stop the domain.
 
-**Status:** steps 1 to 3 run with the real Varial extension. Stopping a changed address has run in the automated test only.
+**When it goes wrong:** a lost admin key cannot be replaced, and with several admins one lost key blocks the others. The page tells each admin to keep a backup. A link that is too old, or already used, says so.
+
+**Status:** steps 1 to 3 run with the real Varial extension, with one admin in XLM and with two admins in Circle's test USDC. Two admins, each with their own Varial wallet, approved a domain and changed the daily limit on 29 December 2026. Stopping a changed address has run in the automated test only.
 
 ## Clerk
 

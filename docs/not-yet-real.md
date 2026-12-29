@@ -5,10 +5,10 @@ The app contains no simulated roles, no invented data and no money of its own ma
 | # | Part | What is missing | What would make it real |
 |---|---|---|---|
 | 1 | A payment to a real domain | It has never happened. No domain has published a payment record | A domain below `.com`, `.net`, `.in` or `.online` with DNSSEC and the record |
-| 2 | Waiting period | 60 seconds in the policy that the app uses. A company needs a day or more, to have time to react | A new deployment of the payee policy with one day |
+| 2 | One-day waiting period | The policy is deployed and accounts use it, but no payment has waited a full day yet | A payment one day after a domain is approved |
 | 3 | Network | Everything runs on Stellar testnet, with money that is worth nothing. Testnet is erased a few times a year | Mainnet, after the points under "Before mainnet" in the README |
 | 4 | Varial | Tested with the extension built from its public source. The copy from the Chrome Web Store has not been tried | One run with the store's version |
-| 5 | USDC | The app supports Circle's testnet USDC. Payments have only been made in XLM and in a token of the automated test | A run with USDC from Circle's faucet |
+| 5 | USDC | An account has been opened in Circle's testnet USDC and funded with it. No supplier has been paid in it | A supplier's wallet that accepts USDC, and a domain that names it |
 
 Test material that never reaches the app:
 
@@ -21,8 +21,7 @@ Limits of the product, which are not simulations, are in the README under "Limit
 
 | Area | What a company would need | Status |
 |---|---|---|
-| Several admins | Two people for each approval | The contract supports it. The page can only collect one signature |
 | History | Payments older than seven days | On Stellar's explorers only. Public nodes forget events after seven days |
 | Phones | A wallet that works in a phone's browser | Checking and reviewing work on phones. Signing needs the Varial extension on a computer |
-| Changing the daily limit | New limits as the company grows | Needs a new account, because the contract has no function for it |
+| Two of three admins | Admin actions that go on when one key is lost | Every admin has to sign. A threshold needs one more policy contract |
 | Audit | An independent one | None so far |

@@ -36,7 +36,7 @@ The app is live, so nothing has to be installed. It has a page for each person, 
 | Who | Where they start | What they do |
 |---|---|---|
 | Supplier | [Get paid at your domain](https://yashsharma22003.github.io/pay-a-domain/#/get-paid) | Checks the domain, adds the DNS record, puts the proof on Stellar |
-| Admin | [Open a company account](https://yashsharma22003.github.io/pay-a-domain/#/open) | Names the clerks and the daily limit, adds money, approves domains, stops a changed address |
+| Admin | [Open a company account](https://yashsharma22003.github.io/pay-a-domain/#/open) | Names the clerks, the daily limit and any other admins, adds money, approves domains, stops a changed address |
 | Clerk | The link from the admin | Pays an approved domain |
 | Reviewer | The same link, without a wallet | Sees the suppliers, payments, limits and people, read from the ledger |
 
@@ -117,9 +117,9 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | Contracts, transactions and refusals | Real, on testnet. The refused payments of the scripted run were signed, sent and stopped by the account |
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger |
-| Varial wallet | Run with the real extension, built from its public source: opening an account, adding money, approving `cloudflare.com`, and a clerk's payment to a bare address that was refused. A payment that succeeds needs a domain with a record |
+| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payment to a bare address that was refused. A payment that succeeds needs a domain with a record |
 | Payment record on a real domain | **Not shown yet.** The registry that trusts the real DNS root is deployed, and still empty |
-| Waiting period | **60 seconds.** A company would use a day or more |
+| Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. The one-day policy is on testnet, and no payment has waited a full day yet |
 | Watcher | Real proofs and warnings on testnet for test domains. On real domains it has only met ones without a record so far |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
@@ -131,12 +131,13 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 |---|---|
 | Registry, demo (trusts the test root) | [`CCA5YYIU...PZS`](https://stellar.expert/explorer/testnet/contract/CCA5YYIUIHNPLPQ5SBECOXQAFPPOSFOIO5UH7U6NIF5YOSU6HPFWCPZS) |
 | Registry, real (trusts the DNS root key) | [`CCA2HKOQ...PP4`](https://stellar.expert/explorer/testnet/contract/CCA2HKOQU4JNJCBNWUHVCXTYOCKGLKDE3MCNEMYBDESF66UNYZIS2PP4) |
-| Payee policy, on the demo registry | [`CCDAJSBI...4WY`](https://stellar.expert/explorer/testnet/contract/CCDAJSBIR72AYCDTLOECAZA56Z3Z6XCRZUGB3W7DQ6XKX4RIMF6DL4WY) |
-| Payee policy, on the real registry | [`CDFBCNXJ...N4K`](https://stellar.expert/explorer/testnet/contract/CDFBCNXJMDOENZV7KYYGJVYNFEYLDRYPK6BOB3K6K3SP3BK6REZRUN4K) |
+| Payee policy, on the demo registry, 60 seconds | [`CCDAJSBI...4WY`](https://stellar.expert/explorer/testnet/contract/CCDAJSBIR72AYCDTLOECAZA56Z3Z6XCRZUGB3W7DQ6XKX4RIMF6DL4WY) |
+| Payee policy, on the real registry, one day | [`CBE5CYIE...GFJH`](https://stellar.expert/explorer/testnet/contract/CBE5CYIEN444CLJU6PSUPXMEVUWSFTCUTIRXGZDXPCSNOHJIDLLDGFJH) |
+| Payee policy, on the real registry, 60 seconds | [`CDFBCNXJ...N4K`](https://stellar.expert/explorer/testnet/contract/CDFBCNXJMDOENZV7KYYGJVYNFEYLDRYPK6BOB3K6K3SP3BK6REZRUN4K) |
 | Spending limit | [`CCKENBXI...MUR`](https://stellar.expert/explorer/testnet/contract/CCKENBXITP7ARBECKZ5KELPHHXTPGNWQSOQWK5AYY36T4G35JB4C6MUR) |
 | Probe | [`CBSTNVYW...MNA`](https://stellar.expert/explorer/testnet/contract/CBSTNVYWXISPOYPSSXGC3M5GETQ63A4JDJCQICTBM4NLKTIFZUXKKMNA) |
 
-Both registries run the same Wasm. Only the root key given at deployment differs, and it cannot be changed later.
+Both registries run the same Wasm, and so do the three policies. They differ only in the root key, or the waiting period, given at deployment. Neither can be changed later.
 
 One scripted run of `make demo` with test domains, in order:
 
@@ -169,6 +170,8 @@ Other transactions:
 | Its address changed by a newer record | [`40809f5d`](https://stellar.expert/explorer/testnet/tx/40809f5d4f54502c14025bd10e58047767a40fdeff36d072cb93fd470ed8e52d) |
 | Payment to a supplier's smart wallet, a `C...` address | [`a93ff3d3`](https://stellar.expert/explorer/testnet/tx/a93ff3d31599efb8ee367b2bb547c91b7c66c14299a81fb6bc28a1af74d4eca7) |
 | The example contract pays a grant to `acme.test` | [`977d0a3c`](https://stellar.expert/explorer/testnet/tx/977d0a3c5c0e2731b90ae50fa39f6bffdc71fd75e9cdfcc3496ed24befeae77a) |
+| Two admins, two Varial wallets, approve a domain together | [`3fb0b250`](https://stellar.expert/explorer/testnet/tx/3fb0b250968a0822f6b28d13ff96798a10e66486bcd3097ea2e92be9bb4f22ac) |
+| They change the daily limit | [`8b5aa0b4`](https://stellar.expert/explorer/testnet/tx/8b5aa0b457a3b98433791898a9aa92da260a5274c7e37d8db5244b95bc7effd9) |
 | Live `cloudflare.com` keys checked from the DNS root | [`def85217`](https://stellar.expert/explorer/testnet/tx/def852175b46ec0aa5e02eccba1c2c4cfad86930f9b5b4d255c434dd33a6682c) |
 | Live `nic.online` keys checked from the DNS root | [`690408e3`](https://stellar.expert/explorer/testnet/tx/690408e3db4f3b4b909b584a59c4bee357a14579a28f810e38253a547815d83f) |
 
@@ -208,7 +211,7 @@ scripts/submit-chain.sh demo chain.json
 - Payments run through the release builds of the policy and the account. Tests check the exact reason for each refusal, and try to get around the policy: other rules, missing signatures, other token calls, removing the policy.
 - Real chains for 51 signed domains, recorded from DNS, are checked by this library and by a second verifier built on [hickory-proto](https://crates.io/crates/hickory-proto). Both accept the same 34. The other 17 are signed with an RSA key too small for this library, and it refuses all of them.
 - Tests reach 98.8% of the lines of the verifier and the registry (`make coverage`).
-- A supplier, an admin, a clerk and a reviewer use the app in four separate browsers, on testnet. The supplier proves a domain, the admin approves it, the clerk pays, a scam address is refused, and a changed address is stopped in time. This test replaces the wallet extension and DNS with stand-ins, which are not in the published app.
+- A supplier, an admin, a clerk and a reviewer use the app in four separate browsers, on testnet. The supplier proves a domain, the admin approves it, the clerk pays, a scam address is refused, and a changed address is stopped in time. In a second test, two admins sign everything together and change the daily limit. Both tests replace the wallet extension and DNS with stand-ins, which are not in the published app.
 - Random damage: the parser must account for every byte it accepts, no change survives without the keys, and any damaged chain that is still accepted must mean the same thing to the second verifier.
 
 ## Limits
@@ -221,8 +224,10 @@ scripts/submit-chain.sh demo chain.json
 - **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck).
 - **If the registry stops accepting proofs, money in the accounts is stuck** after at most seven days. That has a likely date. The root signs with RSA-2048 today, and that is the only RSA size the verifier accepts. ICANN [plans](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) to cut one of the root's keys to 1536 bits early in its next key change, and [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The registry on testnet would then refuse every real domain. The plan is not final.
 - The app reads suppliers and payments from the public node's last seven days. Older ones are on Stellar's explorers. A domain approved earlier can still be paid.
-- The app works for accounts with one admin. The contract supports several, but the page collects one signature. It works with Varial only, so signing needs a computer.
-- The daily limit is set when the account is opened and cannot be changed.
+- With several admins, every admin has to sign every admin action. The first one signs and sends the others a link, which works for about a day. There is no "two of three", so one lost key blocks them all.
+- Changing the daily limit takes two actions: the new limit is added, then the old one is removed. Today's spending starts again from zero under the new limit.
+- The waiting period cannot be changed after the account is opened.
+- The app works with Varial only, so signing needs a computer.
 - The DNS root and the operators of top-level domains are trusted.
 - Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
 - Only P-256 (algorithm 13) and RSA-2048 with exponent 65537 (algorithm 8). Domains whose top-level domain signs with a smaller RSA key are refused. On 23 December 2026 that included `.org`, `.io`, `.de` and `.xyz`; `.com`, `.net`, `.in`, `.online`, `.nl` and `.ch` work.
