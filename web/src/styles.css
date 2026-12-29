@@ -90,6 +90,7 @@ code {
 }
 
 p[role="alert"] {
+  overflow-wrap: anywhere;
   padding: 0.75rem 1rem;
   color: #fff;
   background: var(--red);

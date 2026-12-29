@@ -30,6 +30,13 @@ const LEDGER_MARGIN_MS = 15_000;
  */
 const FEE_BID = "2000000";
 
+/**
+ * Room for a recipient that takes more space on the ledger than the last one,
+ * with more signers for example, and what that room costs in stroops.
+ */
+const RECIPIENT_BYTES = 8_192;
+const RECIPIENT_FEE = 200_000n;
+
 export interface Call {
   contract: string;
   method: string;
@@ -265,7 +272,10 @@ export async function sendRefused(
   const nonces = new SorobanDataBuilder(preview.transactionData.build())
     .getReadWrite()
     .filter(isNonce);
+  const { instructions, diskReadBytes, writeBytes } = allowed.resources.resources;
   const resources = old
+    .setResources(instructions, diskReadBytes + RECIPIENT_BYTES, writeBytes + RECIPIENT_BYTES)
+    .setResourceFee((allowed.resources.resourceFee + RECIPIENT_FEE).toString())
     .setFootprint(keys(old.getReadOnly()), [
       ...keys(old.getReadWrite()).filter((key) => !isNonce(key)),
       ...nonces,
