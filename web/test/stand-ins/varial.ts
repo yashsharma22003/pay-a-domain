@@ -4,7 +4,7 @@
  * nothing about the real wallet.
  */
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
-import { NETWORK } from "client";
+import { keySigner, NETWORK } from "client";
 
 const key = () => Keypair.fromSecret((globalThis as unknown as { walletKey: string }).walletKey);
 const address = () => key().publicKey();
@@ -18,6 +18,10 @@ export async function signTransaction(text: string) {
   const tx = TransactionBuilder.fromXdr(text, NETWORK);
   tx.sign(key());
   return { signedTxXdr: tx.toXdr() };
+}
+export async function signAuthEntry(preimage: string) {
+  const signature = await keySigner(key()).signEntry(preimage);
+  return { signedAuthEntry: btoa(String.fromCharCode(...signature)), signerAddress: address() };
 }
 export class WatchWalletChanges {
   watch() {}

@@ -2,6 +2,7 @@ import { CheckPage } from "./pages/Check.tsx";
 import { CompanyPage } from "./pages/Company.tsx";
 import { Home } from "./pages/Home.tsx";
 import { OpenPage } from "./pages/Open.tsx";
+import { SignPage } from "./pages/Sign.tsx";
 import { useRoute } from "./useRoute.ts";
 import { WalletProvider } from "./wallet.tsx";
 
@@ -24,6 +25,8 @@ function Page() {
       return <OpenPage />;
     case "company":
       return <CompanyPage key={route.account} account={route.account} payee={route.payee} />;
+    case "sign":
+      return <SignPage key={route.proposal} text={route.proposal} />;
     case "home":
       return <Home />;
   }

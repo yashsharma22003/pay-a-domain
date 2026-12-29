@@ -40,6 +40,7 @@ const [token, account] = await Promise.all([
     clerks: [clerk.address],
     asset: dollar,
     dailyLimit: 500n * UNIT,
+    waitingPeriod: "60",
   }),
   sendClassic(
     [supplier, supplierNew, thief].map((key) =>
@@ -49,7 +50,7 @@ const [token, account] = await Promise.all([
   ),
 ]);
 await mint(anyone, token, account, 1_000n * UNIT);
-const company = new Company({ root: "demo", account, token, admin, clerk });
+const company = new Company({ account, token, admin, clerk });
 console.log(`Account ${account} holds 1,000 TESTUSD\n`);
 
 report(`The admin approves ${domain}`, "Approved", (await company.approve(domain)).hash);

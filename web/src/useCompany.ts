@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  type AdminAction,
   Company,
   type CompanyEvent,
   companyHistory,
@@ -8,6 +9,7 @@ import {
   NotACompany,
   type Payee,
   type Payment,
+  type Proposal,
   prove,
   readCompany,
   type Reason,
@@ -55,13 +57,15 @@ export function useCompany(account: string) {
   const [problem, setProblem] = useState<string>();
   const [supplier, setSupplier] = useState<Supplier>();
   const [attempt, setAttempt] = useState<Attempt>();
+  /** What the other admins still have to sign. */
+  const [proposal, setProposal] = useState<Proposal>();
   /** Only the newest look-up may set the supplier. */
   const latest = useRef("");
 
   const refresh = useCallback(async () => {
     const [record, history] = await Promise.all([
       readCompany(ROOT, account),
-      companyHistory(ROOT, account),
+      companyHistory(account),
     ]);
     setRecord(record);
     setHistory(history);
@@ -83,14 +87,23 @@ export function useCompany(account: string) {
   }, [refresh]);
 
   const roles: Role[] = [];
-  // With more admins, each action needs all of their signatures. See People.
-  if (signer && record?.admins.length === 1 && record.admins[0] === signer.address) roles.push("admin");
+  if (signer && record?.admins.includes(signer.address)) roles.push("admin");
   if (signer && record?.clerks.some(({ address }) => address === signer.address)) roles.push("clerk");
 
   const company = useMemo(
     () =>
-      record && new Company({ root: ROOT, account, token: record.token, admin: signer, clerk: signer }),
-    [account, record?.token, signer],
+      record &&
+      new Company({
+        account,
+        token: record.token,
+        payRule: record.payRule,
+        admins: record.admins,
+        admin: signer,
+        clerk: signer,
+      }),
+    // Admins and token only change along with the rules, and a new record
+    // comes every few seconds.
+    [account, record?.token, record?.payRule, record?.admins.join(), signer],
   );
 
   async function look(domain: string): Promise<Supplier> {
@@ -104,7 +117,7 @@ export function useCompany(account: string) {
       domain,
       lookup,
       onStellar,
-      linked: address !== undefined && (await linkedDomain(ROOT, account, address)) !== undefined,
+      linked: address !== undefined && (await linkedDomain(account, address)) !== undefined,
       before: address && lastOther(history, domain, address),
     };
   }
@@ -145,16 +158,29 @@ export function useCompany(account: string) {
     }
   }
 
+  /**
+   * Does what an admin wants, or prepares it if other admins have to sign too.
+   * Answers whether it is done.
+   */
+  async function decide(action: AdminAction): Promise<boolean> {
+    setProposal(undefined);
+    if (company!.needsOthers) {
+      setProposal(await company!.propose(action));
+      return false;
+    }
+    await company!.manage(action);
+    return true;
+  }
+
   const approve = (domain: string) =>
     run("Sign the approval in your wallet", async () => {
-      await company!.approve(domain);
-      await bringUpToDate(domain);
+      if (await decide({ type: "approve", domain })) await bringUpToDate(domain);
       await show(domain);
     });
 
   const stop = (domain: string) =>
     run("Sign in your wallet to stop this domain", async () => {
-      await company!.remove(domain);
+      await decide({ type: "stop", domain });
       await show(domain);
     });
 
@@ -192,19 +218,38 @@ export function useCompany(account: string) {
 
   const addClerk = (address: string) =>
     run("Sign in your wallet to add the clerk", async () => {
-      await company!.addClerk(address);
+      await decide({ type: "add clerk", address });
       await reload();
     }, "people");
 
   const removeClerk = (id: number) =>
     run("Sign in your wallet to remove the clerk", async () => {
-      await company!.removeClerk(id);
+      await decide({ type: "remove clerk", id });
       await reload();
     }, "people");
+
+  /** Two steps, because one rule replaces another. Until the second, both limits count. */
+  const setLimit = (amount: number) =>
+    run("Sign the new limit in your wallet", async () => {
+      const { clerks, payRule } = record!;
+      const limit = units(amount);
+      if (await decide({ type: "set limit", limit, clerks: clerks.map(({ address }) => address) })) {
+        say("Sign once more, to remove the old limit");
+        await decide({ type: "remove limit", rule: payRule });
+      }
+      await reload();
+    }, "money");
+
+  const removeOldLimit = () =>
+    run("Sign in your wallet to remove the old limit", async () => {
+      await decide({ type: "remove limit", rule: record!.oldPayRules[0]! });
+      await reload();
+    }, "money");
 
   return {
     account, record, history, problem, roles, supplier, attempt, busy, error, part,
     select, clear, approve, stop, update, renew, pay, deposit, addClerk, removeClerk,
+    setLimit, removeOldLimit, proposal,
     forget: () => setAttempt(undefined),
     retry: () => void run("Reading the ledger", refresh),
   };

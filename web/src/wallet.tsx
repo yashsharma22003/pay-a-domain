@@ -3,7 +3,7 @@
  * an address, and later for each signature.
  */
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getAddress, getNetwork, isConnected, requestAccess, signTransaction, WatchWalletChanges } from "@stellar/varial-sdk";
+import { getAddress, getNetwork, isConnected, requestAccess, signAuthEntry, signTransaction, WatchWalletChanges } from "@stellar/varial-sdk";
 import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { NETWORK, type Signer } from "client";
 import { explain } from "./text.ts";
@@ -111,6 +111,14 @@ const signerFor = (address: string): Signer => ({
       throw new Error("The wallet changed the transaction, so it was not sent.");
     }
     return signed;
+  },
+  async signEntry(preimage) {
+    const { signedAuthEntry, error } = await signAuthEntry(preimage, {
+      networkPassphrase: NETWORK,
+      address,
+    });
+    if (error || !signedAuthEntry) throw new Error("You did not sign this in your wallet.");
+    return Uint8Array.from(atob(signedAuthEntry), (letter) => letter.charCodeAt(0));
   },
 });
 

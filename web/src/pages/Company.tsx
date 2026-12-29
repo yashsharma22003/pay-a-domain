@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CompanyRecord } from "client";
+import { ForOthers } from "../components/ForOthers.tsx";
 import { ConnectWallet, Header } from "../components/Header.tsx";
 import { People } from "../components/People.tsx";
 import { Payments } from "../components/Payments.tsx";
@@ -55,6 +56,7 @@ export function CompanyPage({ account, payee: linked }: { account: string; payee
         <Payments company={company} record={record} />
       </main>
       <aside className="outside">
+        {company.proposal && <ForOthers proposal={company.proposal} admins={record.admins} />}
         <Suppliers company={company} onShow={show} />
         <Money company={company} record={record} />
         <People company={company} record={record} />
@@ -100,6 +102,9 @@ function Money({ company, record }: { company: CompanyView; record: CompanyRecor
   const [amount, setAmount] = useState("");
   const currency = currencyOf(record.token);
   const left = record.dailyLimit - record.spent;
+  const isAdmin = company.roles.includes("admin");
+  const working = company.busy !== undefined;
+  const [limit, setLimit] = useState("");
   return (
     <section className="dns">
       <h2>Money</h2>
@@ -142,8 +147,38 @@ function Money({ company, record }: { company: CompanyView; record: CompanyRecor
                 onChange={(event) => setAmount(event.target.value)}
               />
             </label>
-            <button disabled={company.busy !== undefined || !(Number(amount) > 0)}>Add it</button>
+            <button disabled={working || !(Number(amount) > 0)}>Add it</button>
           </form>
+          {isAdmin &&
+            (record.oldPayRules.length > 0 ? (
+              <div className="prepare" role="alert">
+                <p>An earlier daily limit is still in force beside the new one.</p>
+                <button type="button" disabled={working} onClick={() => void company.removeOldLimit()}>
+                  Remove the old limit
+                </button>
+              </div>
+            ) : (
+              <form
+                className="inline"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void company.setLimit(Number(limit)).then((done) => done && setLimit(""));
+                }}
+              >
+                <label className="field">
+                  New daily limit, in {currency}
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0.01"
+                    step="0.01"
+                    value={limit}
+                    onChange={(event) => setLimit(event.target.value)}
+                  />
+                </label>
+                <button disabled={working || !(Number(limit) >= 0.01)}>Change it</button>
+              </form>
+            ))}
           <Progress company={company} of="money" />
           {currency === "USDC" && (
             <p className="note">

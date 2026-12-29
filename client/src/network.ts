@@ -2,6 +2,7 @@
 import {
   Account,
   Address,
+  hash,
   Keypair,
   Networks,
   Operation,
@@ -41,10 +42,15 @@ export interface ActingFor {
   rule: number;
 }
 
-/** A key in memory or a wallet in the browser. Signs whole transactions. */
+/** A key in memory or a wallet in the browser. */
 export interface Signer {
   address: string;
   sign(tx: Transaction): Promise<Transaction>;
+  /**
+   * Signs an authorization for a transaction that somebody else sends. Takes
+   * the text to hash and sign, as base64 XDR.
+   */
+  signEntry(preimage: string): Promise<Uint8Array>;
 }
 
 export function keySigner(key: Keypair): Signer {
@@ -53,6 +59,9 @@ export function keySigner(key: Keypair): Signer {
     async sign(tx) {
       tx.sign(key);
       return tx;
+    },
+    async signEntry(preimage) {
+      return key.sign(hash(xdr.HashIdPreimage.fromXdr(preimage, "base64").toXdr()));
     },
   };
 }
@@ -162,18 +171,40 @@ export async function send(
   acting?: ActingFor,
 ): Promise<Receipt> {
   const preview = await simulate(source.address, operation);
-  let approved = operation;
-  let final = preview;
-  if (acting !== undefined) {
-    approved = approveAs(source.address, operation, preview, acting);
-    // The first preview skips the account's own checks. This one runs them.
-    final = await simulate(source.address, approved);
-  }
-  const tx = (await builder(source.address, [approved])).build();
-  const ready = rpc.assembleTransaction(tx, final).build();
-  const { txHash, returnValue } = succeeded(await finish(await source.sign(ready)));
-  return { hash: txHash, result: returnValue, resources: final.transactionData.build() };
+  if (acting === undefined) return sendPreviewed(source, operation, preview);
+  const approved = approveAs(source.address, operation, preview, acting);
+  // The first preview skips the account's own checks. This one runs them.
+  return sendPreviewed(source, approved, await simulate(source.address, approved));
 }
+
+async function sendPreviewed(
+  source: Signer,
+  operation: xdr.Operation,
+  preview: rpc.Api.SimulateTransactionSuccessResponse,
+): Promise<Receipt> {
+  const tx = (await builder(source.address, [operation])).build();
+  const ready = rpc.assembleTransaction(tx, preview).build();
+  const { txHash, returnValue } = succeeded(await finish(await source.sign(ready)));
+  return { hash: txHash, result: returnValue, resources: preview.transactionData.build() };
+}
+
+/** Sends a call whose authorizations have been signed already. */
+export async function sendApproved(
+  source: Signer,
+  operation: xdr.Operation,
+  auth: xdr.SorobanAuthorizationEntry[],
+): Promise<Receipt> {
+  const approved = withAuth(operation, auth);
+  return sendPreviewed(source, approved, await simulate(source.address, approved));
+}
+
+/** Which authorizations a call would need, and as of which ledger. */
+export async function previewAuth(source: string, call: Call) {
+  const { result, latestLedger } = await simulate(source, operationFor(call));
+  return { auth: result?.auth ?? [], ledger: latestLedger };
+}
+
+export const latestLedger = async () => (await server.getLatestLedger()).sequence;
 
 export const invoke = (source: Signer, call: Call, acting?: ActingFor) =>
   send(source, operationFor(call), acting);
@@ -250,17 +281,18 @@ function approveAs(
   preview: rpc.Api.SimulateTransactionSuccessResponse,
   acting: ActingFor,
 ) {
-  const { body } = operation;
-  if (body.type !== "invokeHostFunction") throw new Error("Not a contract call");
-  return Operation.invokeHostFunction({
-    func: body.invokeHostFunctionOp.hostFunction,
-    auth: approve(preview.result?.auth ?? [], {
-      ...acting,
-      signer,
-      validUntil: preview.latestLedger + APPROVAL_LEDGERS,
-      networkPassphrase: NETWORK,
-    }),
+  const auth = approve(preview.result?.auth ?? [], {
+    ...acting,
+    signer,
+    validUntil: preview.latestLedger + APPROVAL_LEDGERS,
+    networkPassphrase: NETWORK,
   });
+  return withAuth(operation, auth);
+}
+
+function withAuth({ body }: xdr.Operation, auth: xdr.SorobanAuthorizationEntry[]) {
+  if (body.type !== "invokeHostFunction") throw new Error("Not a contract call");
+  return Operation.invokeHostFunction({ func: body.invokeHostFunctionOp.hostFunction, auth });
 }
 
 function succeeded(done: rpc.Api.GetTransactionResponse) {

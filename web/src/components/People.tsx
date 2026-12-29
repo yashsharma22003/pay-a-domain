@@ -45,8 +45,8 @@ export function People({ company, record }: { company: CompanyView; record: Comp
       </ul>
       {record.admins.length > 1 && (
         <p className="note">
-          Admin actions on this account need the signatures of all its admins. This page can collect
-          only one, so use Stellar’s command line for them.
+          Every admin action needs the signatures of all {record.admins.length} admins. The first one
+          gets a link for the others.
         </p>
       )}
       {isAdmin && (

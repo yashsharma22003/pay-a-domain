@@ -66,8 +66,8 @@ export interface WatcherInit {
 export interface Stellar {
   resolve(root: Root, domain: string): Promise<Binding | undefined>;
   prove(root: Root, sender: Signer, steps: SignedStep[]): Promise<Receipt>;
-  link(root: Root, sender: Signer, account: string, domain: string): Promise<Receipt>;
-  payee(root: Root, account: string, domain: string): Promise<Payee | Reason>;
+  link(sender: Signer, account: string, domain: string): Promise<Receipt>;
+  payee(account: string, domain: string): Promise<Payee | Reason>;
 }
 
 /**
@@ -168,11 +168,11 @@ export class Watcher {
     }
     const tell = address !== "none" && this.#linked.get(domain) !== address;
     if (account !== undefined && tell) {
-      if ((await this.#stellar.payee(root, account, domain)) === "DomainNotApproved") {
+      if ((await this.#stellar.payee(account, domain)) === "DomainNotApproved") {
         yield { domain, did: "nothing", why: "the account has not approved it" };
         return;
       }
-      const receipt = await this.#stellar.link(root, sender, account, domain);
+      const receipt = await this.#stellar.link(sender, account, domain);
       this.#linked.set(domain, address);
       yield done("linked", address, receipt);
     } else if (why === undefined) {
@@ -185,7 +185,7 @@ export class Watcher {
     const from = this.#known.get(domain);
     if (from === address) return;
     const { root, account } = this.#init;
-    const state = account && (await this.#stellar.payee(root, account, domain));
+    const state = account && (await this.#stellar.payee(account, domain));
     const payableFrom = typeof state === "object" ? state.payableFrom : undefined;
     this.#known.set(domain, address);
     // On the first look there is nothing to compare with, only the waiting.

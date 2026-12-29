@@ -4,6 +4,8 @@ import { type Reason, UNIT, USDC } from "client";
 /** Checks the checksum too, so that a mistyped address is caught. */
 export const isAddress = (text: string) =>
   StrKey.isValidEd25519PublicKey(text) || StrKey.isValidContract(text);
+/** A wallet with a key of its own, not a contract. */
+export const isPersonal = (address: string) => StrKey.isValidEd25519PublicKey(address);
 export const isDomain = (text: string) => /^[a-z0-9-]{1,63}\.[a-z0-9-]{2,63}$/.test(text);
 
 export const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;

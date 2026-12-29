@@ -1,5 +1,5 @@
 /** Contract values. Structs and maps need their keys in sorted order. */
-import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal, StrKey, xdr } from "@stellar/stellar-sdk";
 
 export const address = (id: string) => Address.fromString(id).toScVal();
 export const text = (value: string) => xdr.ScVal.scvString(value);
@@ -16,9 +16,12 @@ export function struct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
   );
 }
 
-/** A map with one entry. */
-export const single = (key: xdr.ScVal, val: xdr.ScVal) =>
-  xdr.ScVal.scvMap([new xdr.ScMapEntry({ key, val })]);
+/** A map from contracts to values. The order is that of the raw IDs. */
+export function contractMap(entries: Record<string, xdr.ScVal>): xdr.ScVal {
+  const raw = (id: string) => toHex(StrKey.decodeContract(id));
+  const ids = Object.keys(entries).sort((a, b) => (raw(a) < raw(b) ? -1 : 1));
+  return xdr.ScVal.scvMap(ids.map((id) => new xdr.ScMapEntry({ key: address(id), val: entries[id]! })));
+}
 
 /** A G-account or contract that approves with its own signature. */
 export const delegated = (signer: string) => list(symbol("Delegated"), address(signer));

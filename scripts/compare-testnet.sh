@@ -22,7 +22,10 @@ deployed() {
 
 for root in demo real; do
   compare "registry, $root" registry "$(deployed ".registries.$root")"
-  compare "payee policy, $root" payee_policy "$(deployed ".payeePolicies.$root")"
+  for seconds in $(jq -r ".payeePolicies.$root | keys[]" "$ids"); do
+    compare "payee policy, $root, $seconds s" payee_policy \
+      "$(deployed ".payeePolicies.$root[\"$seconds\"]")"
+  done
 done
 compare "spending limit" spending_limit "$(deployed .spendingLimit)"
 compare "probe" probe "$(deployed .probe)"

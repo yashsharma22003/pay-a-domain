@@ -11,9 +11,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 key=${STELLAR_KEY:-pay-a-domain}
-# Seconds before a new address can be paid. The demo policy waits only a minute,
-# so that the tests can wait it out.
-waiting_period=${WAITING_PERIOD:-86400}
 stellar keys public-key "$key" >/dev/null 2>&1 ||
   stellar keys generate "$key" --network testnet --fund
 
@@ -46,11 +43,12 @@ once .registries.demo deploy registry \
 once .registries.real deploy registry \
   --anchors "$(cat scripts/root-anchor.json)" --network '"Testnet"'
 once .probe deploy probe
-once .waitingPeriods.demo echo 60
-once .waitingPeriods.real echo "$waiting_period"
-for name in demo real; do
-  once ".payeePolicies.$name" deploy payee_policy \
-    --registry "$(id ".registries.$name")" --waiting_period "$(id ".waitingPeriods.$name")"
+# A policy's waiting period, in seconds, is fixed for good. A company picks one
+# when it opens its account: a day, or a minute to try things out.
+for policy in demo.60 real.60 real.86400; do
+  name=${policy%.*} seconds=${policy#*.}
+  once ".payeePolicies.$name[\"$seconds\"]" deploy payee_policy \
+    --registry "$(id ".registries.$name")" --waiting_period "$seconds"
 done
 once .spendingLimit deploy spending_limit
 once .accountWasmHash upload account

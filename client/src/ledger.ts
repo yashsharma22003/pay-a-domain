@@ -3,7 +3,7 @@
  * trusts no server of ours: any browser that opens the same account sees this.
  */
 import { Contract, Operation, rpc, scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
-import { deployment, LEDGERS_PER_DAY, type Root, USDC } from "./company.ts";
+import { deployment, LEDGERS_PER_DAY, policyOf, type Root, USDC } from "./company.ts";
 import { accountOf, NETWORK, read, Refused, sendOwn, server, type Signer } from "./network.ts";
 import { RULE } from "./smart-account.ts";
 import { address, list, symbol, toHex, u32 } from "./values.ts";
@@ -23,6 +23,10 @@ export interface CompanyRecord {
   clerks: Clerk[];
   balance: bigint;
   dailyLimit: bigint;
+  /** The rule that clerks pay under. */
+  payRule: number;
+  /** Rules with earlier limits. They count too until an admin removes them. */
+  oldPayRules: number[];
   /** Paid in the last 24 hours, which counts towards the limit. */
   spent: bigint;
   /** In milliseconds. */
@@ -62,19 +66,27 @@ export async function readCompany(root: Root, account: string): Promise<CompanyR
   }
   const ask = async (contract: string, method: string, ...args: xdr.ScVal[]) =>
     scValToNative((await read({ contract, method, args }))!);
-  const policy = await ask(account, "payee_policy");
-  if (policy !== deployment.payeePolicies[root]) {
+  const policy = await policyOf(account);
+  if (!Object.values(deployment.payeePolicies[root]).includes(policy)) {
     throw new NotACompany("This account uses another payee policy, which this app does not know.");
   }
 
-  const rule = (id: number) => ask(account, "get_context_rule", u32(id));
-  const [manage, pay] = await Promise.all([rule(RULE.manageDomains), rule(RULE.pay)]);
-  if (!pay.policies.includes(policy) || !pay.policies.includes(deployment.spendingLimit)) {
-    throw new NotACompany("The payments of this account do not follow the rules this app shows.");
+  const rules = await contextRules(account);
+  const manage = rules.find(({ id }) => id === RULE.manageDomains);
+  // A new daily limit comes as a new rule, and then the old one is removed.
+  const payRules = rules.filter(({ id }) => id >= RULE.pay);
+  const pay = payRules.at(-1);
+  if (manage === undefined || pay === undefined) {
+    throw new NotACompany("The rules of this account were changed in a way this app cannot show.");
   }
-  const token: string = pay.context_type[1];
+  const token = pay.context_type[1]!;
+  for (const { policies, context_type } of payRules) {
+    if (!policies.includes(policy) || !policies.includes(deployment.spendingLimit) || context_type[1] !== token) {
+      throw new NotACompany("The payments of this account do not follow the rules this app shows.");
+    }
+  }
   const [limit, waitingPeriod, balance, { sequence }] = await Promise.all([
-    ask(deployment.spendingLimit, "get_spending_limit_data", u32(RULE.pay), address(account)),
+    ask(deployment.spendingLimit, "get_spending_limit_data", u32(pay.id), address(account)),
     ask(policy, "waiting_period"),
     ask(token, "balance", address(account)),
     server.getLatestLedger(),
@@ -86,8 +98,10 @@ export async function readCompany(root: Root, account: string): Promise<CompanyR
     account,
     token,
     admins: manage.signers.map(signerAddress),
-    clerks: pay.signers.map((signer: unknown[], i: number) => ({
-      id: pay.signer_ids[i],
+    payRule: pay.id,
+    oldPayRules: payRules.slice(0, -1).map(({ id }) => id),
+    clerks: pay.signers.map((signer, i) => ({
+      id: pay.signer_ids[i]!,
       address: signerAddress(signer),
     })),
     balance,
@@ -97,6 +111,40 @@ export async function readCompany(root: Root, account: string): Promise<CompanyR
   };
 }
 
+interface ContextRule {
+  id: number;
+  /** `["CallContract", "C..."]` for every rule of these accounts. */
+  context_type: string[];
+  signers: unknown[][];
+  signer_ids: number[];
+  policies: string[];
+}
+
+/** An account's rules. Their IDs only go up, and a removed one leaves a gap. */
+async function contextRules(account: string): Promise<ContextRule[]> {
+  const count = Number(
+    scValToNative((await read({ contract: account, method: "get_context_rules_count", args: [] }))!),
+  );
+  const rules: ContextRule[] = [];
+  for (let next = 0; rules.length < count; ) {
+    const ids = Array.from({ length: count - rules.length }, (_, i) => next + i);
+    const found = await Promise.all(
+      ids.map((id) =>
+        read({ contract: account, method: "get_context_rule", args: [u32(id)] }).then(
+          (rule) => scValToNative(rule!) as ContextRule,
+          (error: unknown) => {
+            if (error instanceof Refused) return undefined;
+            throw error;
+          },
+        ),
+      ),
+    );
+    rules.push(...found.filter((rule) => rule !== undefined));
+    next += ids.length;
+  }
+  return rules;
+}
+
 /** `["Delegated", "G..."]`. Other kinds of key have no Stellar address. */
 const signerAddress = ([, address]: unknown[]) => String(address);
 
@@ -104,10 +152,10 @@ const signerAddress = ([, address]: unknown[]) => String(address);
  * What happened to an account in the last seven days, oldest first. Public
  * nodes keep events no longer than that.
  */
-export async function companyHistory(root: Root, account: string): Promise<CompanyEvent[]> {
+export async function companyHistory(account: string): Promise<CompanyEvent[]> {
   if (!StrKey.isValidContract(account)) throw new NotACompany(NOTHING_HERE);
   const about = address(account).toXdr("base64");
-  const events = await allEvents(deployment.payeePolicies[root], ["*", about, "*"]);
+  const events = await allEvents(await policyOf(account), ["*", about, "*"]);
   return events.flatMap((event) => {
     const [name, , domain] = event.topic.map((topic) => scValToNative(topic));
     const type = EVENT_TYPES[name];
@@ -149,11 +197,11 @@ async function allEvents(contract: string, topics: string[]): Promise<rpc.Api.Ev
 }
 
 /** The domain an account knows an address by. Payments need this entry. */
-export async function linkedDomain(root: Root, account: string, to: string): Promise<string | undefined> {
+export async function linkedDomain(account: string, to: string): Promise<string | undefined> {
   const key = list(symbol("Domain"), address(account), address(to));
   try {
     const { val } = await server.getContractData(
-      deployment.payeePolicies[root],
+      await policyOf(account),
       key,
       rpc.Durability.Persistent,
     );

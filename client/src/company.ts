@@ -5,7 +5,7 @@ import {
   Networks,
   Operation,
   scValToNative,
-  type xdr,
+  xdr,
 } from "@stellar/stellar-sdk";
 import deployment from "../../deployments/testnet.json" with { type: "json" };
 import {
@@ -19,13 +19,17 @@ import {
   sendRefused,
   type Signer,
 } from "./network.ts";
+import { argsOf, type Proposal, propose } from "./proposal.ts";
 import { RULE } from "./smart-account.ts";
-import { address, bytes, delegated, fromHex, i128, list, struct, text, u32 } from "./values.ts";
+import { address, bytes, contractMap, delegated, fromHex, i128, list, struct, symbol, text, u32 } from "./values.ts";
 
 export { deployment };
 
 /** Which root key the registry trusts: our public test key, or the real one. */
 export type Root = "demo" | "real";
+
+/** How long an address has to be known before it can be paid, in seconds. */
+export type WaitingPeriod = keyof (typeof deployment.payeePolicies)["real"];
 
 /** Test dollars and other Stellar assets have seven decimals. */
 export const UNIT = 10_000_000n;
@@ -89,35 +93,50 @@ export type Payment =
   | { allowed: false; reason: Reason; hash?: string };
 
 export interface CompanyInit {
-  root: Root;
   account: string;
   token: string;
+  /** The rule that lets clerks pay. A new daily limit comes with a new rule. */
+  payRule?: number;
+  /** Everyone who has to sign an admin's action. */
+  admins?: string[];
   /** Who acts for the company here. A person has one role, or none. */
   admin?: Signer | undefined;
   clerk?: Signer | undefined;
 }
 
+/** What admins can do. */
+export type AdminAction =
+  | { type: "approve" | "stop"; domain: string }
+  | { type: "add clerk"; address: string }
+  | { type: "remove clerk"; id: number }
+  /** Adds a rule with the new limit. The old rule still has to be removed. */
+  | { type: "set limit"; limit: bigint; clerks: string[] }
+  | { type: "remove limit"; rule: number };
+
 export interface Opening {
+  /** Admins besides the one who opens the account. */
+  admins?: string[];
   clerks: string[];
   asset: Asset;
   /** The most the clerks can pay in a day, in units of 1/10,000,000. */
   dailyLimit: bigint;
+  /** Fixed for good. The demo contracts have only the short one. */
+  waitingPeriod: WaitingPeriod;
 }
 
 /** Creates the account. Its rules are fixed by the contract's constructor. */
 export async function openAccount(
   root: Root,
   admin: Signer,
-  { clerks, asset, dailyLimit }: Opening,
+  { admins = [], clerks, asset, dailyLimit, waitingPeriod }: Opening,
 ): Promise<string> {
+  const policies: Partial<Record<WaitingPeriod, string>> = deployment.payeePolicies[root];
+  const policy = policies[waitingPeriod];
+  if (policy === undefined) throw new Error(`No policy waits ${waitingPeriod} seconds`);
   const contracts = struct({
-    payee_policy: address(deployment.payeePolicies[root]),
+    payee_policy: address(policy),
     spending_limit: address(deployment.spendingLimit),
     token: address(asset.contractId(Networks.TESTNET)),
-  });
-  const limit = struct({
-    period_ledgers: u32(LEDGERS_PER_DAY),
-    spending_limit: i128(dailyLimit),
   });
   const { result } = await send(
     admin,
@@ -126,14 +145,32 @@ export async function openAccount(
       wasmHash: fromHex(deployment.accountWasmHash),
       salt: crypto.getRandomValues(new Uint8Array(32)),
       constructorArgs: [
-        list(delegated(admin.address)),
+        list(...[admin.address, ...admins].map(delegated)),
         list(...clerks.map(delegated)),
         contracts,
-        limit,
+        perDay(dailyLimit),
       ],
     }),
   );
   return String(scValToNative(result!));
+}
+
+const perDay = (limit: bigint) =>
+  struct({ period_ledgers: u32(LEDGERS_PER_DAY), spending_limit: i128(limit) });
+
+const policies = new Map<string, Promise<string>>();
+
+/** The payee policy of an account. It is fixed, so it is asked for only once. */
+export function policyOf(account: string): Promise<string> {
+  let policy = policies.get(account);
+  if (policy === undefined) {
+    policy = read({ contract: account, method: "payee_policy", args: [] }).then((value) =>
+      String(scValToNative(value!)),
+    );
+    policies.set(account, policy);
+    policy.catch(() => policies.delete(account));
+  }
+  return policy;
 }
 
 /** Issues an asset's token contract and gives an account some of it. */
@@ -174,20 +211,20 @@ export async function resolve(root: Root, domain: string): Promise<Binding | und
 }
 
 /** Tells an account which domain a proven address belongs to. Anyone may. */
-export const link = (root: Root, sender: Signer, account: string, domain: string) =>
-  invoke(sender, policyCall(root, "link", account, domain));
+export const link = async (sender: Signer, account: string, domain: string) =>
+  invoke(sender, await policyCall("link", account, domain));
 
 /**
  * Whom a domain stands for in an account now, or why it cannot be paid. Only a
  * preview of `link`, which unlike the contract's `payee` says what is missing.
  */
-export async function payee(root: Root, account: string, domain: string): Promise<Payee | Reason> {
+export async function payee(account: string, domain: string): Promise<Payee | Reason> {
+  const call = await policyCall("link", account, domain);
   let found;
   try {
-    found = scValToNative((await read(policyCall(root, "link", account, domain)))!);
+    found = scValToNative((await read(call))!);
   } catch (error) {
-    const code =
-      error instanceof Refused ? errorCode(error.events, deployment.payeePolicies[root]) : undefined;
+    const code = error instanceof Refused ? errorCode(error.events, call.contract) : undefined;
     const reason = REASONS[code as keyof typeof REASONS];
     if (reason === undefined) throw error;
     return reason;
@@ -227,8 +264,8 @@ function proofError(error: unknown, contract: string): ProofError | undefined {
   return PROOF_ERRORS[errorCode(error.events, contract) as keyof typeof PROOF_ERRORS];
 }
 
-const policyCall = (root: Root, method: string, account: string, domain: string): Call => ({
-  contract: deployment.payeePolicies[root],
+const policyCall = async (method: string, account: string, domain: string): Promise<Call> => ({
+  contract: await policyOf(account),
   method,
   args: [address(account), text(domain)],
 });
@@ -236,10 +273,10 @@ const policyCall = (root: Root, method: string, account: string, domain: string)
 const date = (seconds: bigint) => new Date(Number(seconds) * 1000);
 
 export class Company {
-  readonly root: Root;
   readonly account: string;
   readonly token: string;
-  readonly #policy: string;
+  readonly #payRule: number;
+  readonly #admins: string[];
   readonly #admin: Signer | undefined;
   readonly #clerk: Signer | undefined;
   /**
@@ -248,40 +285,47 @@ export class Company {
    */
   #lastAllowed: { resources: xdr.SorobanTransactionData; recipient: string } | undefined;
 
-  constructor({ root, account, token, admin, clerk }: CompanyInit) {
-    this.root = root;
+  constructor({ account, token, payRule = RULE.pay, admins = [], admin, clerk }: CompanyInit) {
     this.account = account;
     this.token = token;
-    this.#policy = deployment.payeePolicies[root];
+    this.#payRule = payRule;
+    this.#admins = admins;
     this.#admin = admin;
     this.#clerk = clerk;
   }
 
   approve(domain: string): Promise<Receipt> {
-    return this.#manage("approve_domain", domain);
+    return this.manage({ type: "approve", domain });
   }
 
   /** Stops all payments to a domain at once, until it is approved again. */
   remove(domain: string): Promise<Receipt> {
-    return this.#manage("remove_domain", domain);
+    return this.manage({ type: "stop", domain });
   }
 
-  /** Lets one more person pay. The limit is for all clerks together. */
-  addClerk(clerk: string): Promise<Receipt> {
-    return this.#manageAccount("add_signer", u32(RULE.pay), delegated(clerk));
+  /** Does what the account's only admin asks for. Takes effect at once. */
+  async manage(action: AdminAction): Promise<Receipt> {
+    const { call, rule } = await this.#callFor(action);
+    return invoke(present(this.#admin, "admin"), call, { account: this.account, rule });
   }
 
-  /** Takes effect at once. The account needs at least one clerk. */
-  removeClerk(signerId: number): Promise<Receipt> {
-    return this.#manageAccount("remove_signer", u32(RULE.pay), u32(signerId));
+  /** With several admins: signs the action, for the others to sign too. */
+  async propose(action: AdminAction): Promise<Proposal> {
+    const { call, rule } = await this.#callFor(action);
+    return propose(present(this.#admin, "admin"), call, this.account, rule);
+  }
+
+  /** Whether an admin's signature is not enough without the others'. */
+  get needsOthers(): boolean {
+    return this.#admins.length > 1;
   }
 
   link(sender: Signer, domain: string): Promise<Receipt> {
-    return link(this.root, sender, this.account, domain);
+    return link(sender, this.account, domain);
   }
 
   payee(domain: string): Promise<Payee | Reason> {
-    return payee(this.root, this.account, domain);
+    return payee(this.account, domain);
   }
 
   async balance(): Promise<bigint> {
@@ -295,7 +339,8 @@ export class Company {
    */
   async pay(to: string, amount: bigint): Promise<Payment> {
     const clerk = present(this.#clerk, "clerk");
-    const acting = { account: this.account, rule: RULE.pay };
+    const acting = { account: this.account, rule: this.#payRule };
+    const policy = await policyOf(this.account);
     const call = {
       contract: this.token,
       method: "transfer",
@@ -307,35 +352,87 @@ export class Company {
       return { allowed: true, hash };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
-      const reason = this.#reason(error.events);
+      const reason = reasonFor(error.events, policy);
       if (reason === undefined) throw error;
       if (this.#lastAllowed === undefined || !isAccount(to)) return { allowed: false, reason };
       const { hash, events } = await sendRefused(clerk, call, acting, this.#lastAllowed, to);
       // The ledger has the last word on why.
-      const onLedger = this.#reason(events);
+      const onLedger = reasonFor(events, policy);
       if (onLedger === undefined) throw new Error(`${hash} failed for another reason`);
       return { allowed: false, reason: onLedger, hash };
     }
   }
 
-  #reason(events: xdr.DiagnosticEvent[]): Reason | undefined {
-    const code =
-      errorCode(events, this.#policy) ?? errorCode(events, deployment.spendingLimit) ?? 0;
-    return REASONS[code as keyof typeof REASONS];
+  /** The contract call for an action, and the rule that allows it. */
+  async #callFor(action: AdminAction): Promise<{ call: Call; rule: number }> {
+    const manage = (method: string, ...args: xdr.ScVal[]) => ({
+      call: { contract: this.account, method, args },
+      rule: RULE.manageAccount,
+    });
+    switch (action.type) {
+      case "approve":
+      case "stop": {
+        const method = action.type === "approve" ? "approve_domain" : "remove_domain";
+        return { call: await policyCall(method, this.account, action.domain), rule: RULE.manageDomains };
+      }
+      case "add clerk":
+        return manage("add_signer", u32(this.#payRule), delegated(action.address));
+      case "remove clerk":
+        return manage("remove_signer", u32(this.#payRule), u32(action.id));
+      case "set limit":
+        return manage(
+          "add_context_rule",
+          list(symbol("CallContract"), address(this.token)),
+          text("pay"),
+          xdr.ScVal.scvVoid(),
+          list(...action.clerks.map(delegated)),
+          contractMap({
+            [await policyOf(this.account)]: xdr.ScVal.scvVoid(),
+            [deployment.spendingLimit]: perDay(action.limit),
+          }),
+        );
+      case "remove limit":
+        return manage("remove_context_rule", u32(action.rule));
+    }
   }
+}
 
-  #manage(method: string, domain: string): Promise<Receipt> {
-    const call = policyCall(this.root, method, this.account, domain);
-    return this.#asAdmin(call, RULE.manageDomains);
+/** What a proposal would do. Nothing, if this app would not have made it. */
+export async function actionOf({ account, call, rule }: Proposal): Promise<AdminAction | undefined> {
+  const args = argsOf(call);
+  if (rule === RULE.manageDomains && call.contract === (await policyOf(account))) {
+    const [forAccount, domain] = args;
+    if (forAccount !== account || typeof domain !== "string") return undefined;
+    if (call.method === "approve_domain") return { type: "approve", domain };
+    if (call.method === "remove_domain") return { type: "stop", domain };
   }
+  if (rule !== RULE.manageAccount || call.contract !== account) return undefined;
+  const [first, second] = args;
+  if (typeof first === "number" && first < RULE.pay) return undefined;
+  switch (call.method) {
+    case "add_signer":
+      return Array.isArray(second) && second[0] === "Delegated"
+        ? { type: "add clerk", address: String(second[1]) }
+        : undefined;
+    case "remove_signer":
+      return { type: "remove clerk", id: Number(second) };
+    case "remove_context_rule":
+      return { type: "remove limit", rule: Number(first) };
+    case "add_context_rule": {
+      const [, , , signers, limits] = args as [unknown, unknown, unknown, unknown[][], Limits];
+      const limit = limits[deployment.spendingLimit]?.spending_limit;
+      if (limit === undefined || !((await policyOf(account)) in limits)) return undefined;
+      return { type: "set limit", limit, clerks: signers.map(([, address]) => String(address)) };
+    }
+    default:
+      return undefined;
+  }
+}
+type Limits = Record<string, { spending_limit: bigint } | null>;
 
-  #manageAccount(method: string, ...args: xdr.ScVal[]): Promise<Receipt> {
-    return this.#asAdmin({ contract: this.account, method, args }, RULE.manageAccount);
-  }
-
-  #asAdmin(call: Call, rule: number): Promise<Receipt> {
-    return invoke(present(this.#admin, "admin"), call, { account: this.account, rule });
-  }
+function reasonFor(events: xdr.DiagnosticEvent[], policy: string): Reason | undefined {
+  const code = errorCode(events, policy) ?? errorCode(events, deployment.spendingLimit) ?? 0;
+  return REASONS[code as keyof typeof REASONS];
 }
 
 function present(signer: Signer | undefined, role: string): Signer {

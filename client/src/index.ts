@@ -1,4 +1,6 @@
 export {
+  actionOf,
+  type AdminAction,
   type Binding,
   Company,
   deployment,
@@ -20,6 +22,7 @@ export {
   transfer,
   UNIT,
   USDC,
+  type WaitingPeriod,
 } from "./company.ts";
 export {
   acceptUsdc,
@@ -33,4 +36,5 @@ export {
   NotACompany,
   readCompany,
 } from "./ledger.ts";
+export { complete, cosign, isOpen, type Proposal, readProposal } from "./proposal.ts";
 export { fund, fundAll, keySigner, NETWORK, type Receipt, sendClassic, type Signer } from "./network.ts";

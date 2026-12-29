@@ -151,3 +151,46 @@ test("each role does its part, and the thief gets nothing", async () => {
   await visitor.page.getByText("Stopped").waitFor();
   assert.match(await visitor.page.locator(".stubs li").innerText(), new RegExp(`^100 XLM\\s+${domain}`));
 });
+
+test("two admins sign everything together, and change the daily limit", async () => {
+  const [firstKey, secondKey, clerkKey] = [Keypair.random(), Keypair.random(), Keypair.random()];
+  const [first, second] = await Promise.all([person(firstKey), person(secondKey)]);
+  await Promise.all([
+    first.open("#/open").then(() => connect(first)),
+    second.open("#/open").then(() => connect(second)),
+  ]);
+  await first.page.getByLabel("Wallet address of the clerk").fill(clerkKey.publicKey());
+  await first.press("Add an admin who has to agree");
+  await first.page.getByLabel("Admin 2").fill(secondKey.publicKey());
+  await first.page.getByLabel("XLM, Stellar’s own coin").check();
+  await first.press("Open the account");
+  await first.page.waitForURL(/#\/company\/C/);
+
+  /** The first admin has started something. The second one gets the link. */
+  const signTogether = async (what: string) => {
+    await first.page.getByText("Signed by 1 of 2 admins").waitFor();
+    await first.page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => void Object.assign(globalThis, { copied: text });
+    });
+    await first.press("Copy the link to sign");
+    const link = await first.page.evaluate(() => (globalThis as unknown as { copied: string }).copied);
+    await second.open(new URL(link).hash);
+    await second.page.getByText(what).waitFor();
+    await second.press("Sign and do it");
+    await second.page.getByText("See it on Stellar").waitFor();
+  };
+
+  const domain = `acme-${randomBytes(3).toString("hex")}.test`;
+  await first.page.getByPlaceholder("supplier.com").fill(domain);
+  await first.press(`Approve ${domain}`);
+  await signTogether(`Allow payments to ${domain}.`);
+  await first.page.getByText("Approved", { exact: true }).waitFor();
+
+  await first.page.getByLabel("New daily limit, in XLM").fill("50");
+  await first.press("Change it");
+  await signTogether("Set the daily limit to 50 XLM");
+  await first.press("Remove the old limit");
+  await signTogether("Remove an earlier daily limit");
+  await first.page.getByText("50 XLM, of which 50 is left").waitFor();
+  await first.page.getByLabel("New daily limit, in XLM").waitFor();
+});
