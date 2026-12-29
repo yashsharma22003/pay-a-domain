@@ -4,7 +4,7 @@ Each role has its own entry point and its own wallet. The app holds no keys. The
 
 `make browser-test` runs the first four journeys on testnet, in four separate browsers. It replaces the wallet extension and DNS with stand-ins. The status lines below say what has also been done without them.
 
-Those runs used the real Varial extension, built from its public source, in two browser profiles with a wallet each. They were driven by a script on 28 and 29 December 2026 and left six accounts on testnet: [`CDKGP2J3...XAV5`](https://stellar.expert/explorer/testnet/contract/CDKGP2J3FO3IUYAJHMP4JJBPW4DLFQZINJBE74JGPCPFFUEVXICYXAV5), [`CAMINKV2...SX5X`](https://stellar.expert/explorer/testnet/contract/CAMINKV2IJRCI2EOYFZQBBJFNFUCVMFR4AFHZVJPB7U2WZIVDNGRSX5X), [`CBPON4QD...A5KA`](https://stellar.expert/explorer/testnet/contract/CBPON4QDLE545IF25Q3BKTNG67GZFXVAMKRS77W4AWAUX7BJKZSDA5KA), [`CBGLHZET...QEJP`](https://stellar.expert/explorer/testnet/contract/CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP), [`CBKADNN7...GULS`](https://stellar.expert/explorer/testnet/contract/CBKADNN7J6OI2UZZ6MGARXXZQ5OL2JQNAUWLFE2YD2X6I4YJEUM6GULS) and [`CAKZTOLC...GQX3`](https://stellar.expert/explorer/testnet/contract/CAKZTOLCB43LZS3IO76KVKSCZZW2XZ4T5VAXAVKHETHBRKZTOYSVGQX3).
+Those runs used the real Varial extension, built from its public source, in two browser profiles with a wallet each. They were driven by a script on 28 and 29 December 2026. Three of the accounts they opened use the current registry: [`CD7Y67NI...5P5G`](https://stellar.expert/explorer/testnet/contract/CD7Y67NI3WCRWNQDV36LLQ2NN6YKGPIFZYHHEPKV2Z2FBU5QEDYE5P5G), [`CAAEM2A2...KETN`](https://stellar.expert/explorer/testnet/contract/CAAEM2A23WR5FHNFCP7TNWO7GAUJW67Y5GUMPNLWOBGY7Z5SVZCNKETN) and [`CB2HFM5G...WDMJ`](https://stellar.expert/explorer/testnet/contract/CB2HFM5GMOPAQSQ7NTIWSBR2DFVODU7O4GHJC2LJD6ZJFDD5HAD6WDMJ). Six use [the one before](../README.md#on-the-contracts-before-these): [`CDKGP2J3...XAV5`](https://stellar.expert/explorer/testnet/contract/CDKGP2J3FO3IUYAJHMP4JJBPW4DLFQZINJBE74JGPCPFFUEVXICYXAV5), [`CAMINKV2...SX5X`](https://stellar.expert/explorer/testnet/contract/CAMINKV2IJRCI2EOYFZQBBJFNFUCVMFR4AFHZVJPB7U2WZIVDNGRSX5X), [`CBPON4QD...A5KA`](https://stellar.expert/explorer/testnet/contract/CBPON4QDLE545IF25Q3BKTNG67GZFXVAMKRS77W4AWAUX7BJKZSDA5KA), [`CBGLHZET...QEJP`](https://stellar.expert/explorer/testnet/contract/CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP), [`CBKADNN7...GULS`](https://stellar.expert/explorer/testnet/contract/CBKADNN7J6OI2UZZ6MGARXXZQ5OL2JQNAUWLFE2YD2X6I4YJEUM6GULS) and [`CAKZTOLC...GQX3`](https://stellar.expert/explorer/testnet/contract/CAKZTOLCB43LZS3IO76KVKSCZZW2XZ4T5VAXAVKHETHBRKZTOYSVGQX3).
 
 ## Supplier
 
@@ -22,7 +22,7 @@ Those runs used the real Varial extension, built from its public source, in two 
 
 **When it goes wrong:** unsigned domain, unsupported key, mistake in the record, no answer from DNS, and a declined signature each have their own message.
 
-**Status:** steps 1 and 2 run with the real Varial extension and a real domain. The owner of `clabs-ether.online` added the record at GoDaddy, and a second wallet put the proof on Stellar with the real extension.
+**Status:** steps 1 to 4 run with the real Varial extension and a real domain. The owner of `clabs-ether.online` added the record at GoDaddy, and a second wallet put the proof on Stellar with the real extension.
 
 ## Admin
 
@@ -54,16 +54,17 @@ Those runs used the real Varial extension, built from its public source, in two 
 
 **When it goes wrong:** an address from an email is refused. So is an amount over the daily limit. The same amount to the same domain within a day brings up a question first.
 
-**Status:** a refusal has run with the real Varial extension. The account refused in a preview, so no transaction was sent. With the real extension a clerk paid `clabs-ether.online` 20 of Circle's test USDC ([transaction](https://stellar.expert/explorer/testnet/tx/deef5a34228019dafc45975460548825957552a01ad1e2a953bf40bdc741bd04)) and 25 test XLM: [transaction](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55).
+**Status:** a refusal has run with the real Varial extension. The account refused in a preview, so no transaction was sent. With the real extension a clerk paid `clabs-ether.online` 20 of Circle's test USDC ([transaction](https://stellar.expert/explorer/testnet/tx/deef5a34228019dafc45975460548825957552a01ad1e2a953bf40bdc741bd04)) and 25 test XLM: [transaction](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e).
 
 ## Reviewer
 
 - **Starts at:** the same link, without a wallet
 - **Brings:** nothing
 
-Sees the suppliers, the payments of the last seven days with their transactions, the balance, the limit, the waiting period and the people. All of it comes from the ledger, so it is the same in every browser.
+1. Sees the suppliers, the payments of the last seven days with their transactions, the balance, the limit, the waiting period and the people. All of it comes from the ledger, so it is the same in every browser.
+2. Enters any Stellar address, or a domain, and asks whether the account would pay it. The network runs the account's own checks as if a clerk had asked, and the page shows the answer. Nothing is sent.
 
-**Status:** run on testnet in a clean browser.
+**Status:** run on testnet in a clean browser. The account refused the clerk's own wallet and another address, and allowed `clabs-ether.online`.
 
 ## Watcher
 

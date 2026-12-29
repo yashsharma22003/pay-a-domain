@@ -54,7 +54,9 @@ For a `.com` domain, six signed record sets in this order:
 | 5 | `acme.com` keys | `acme.com` key, matched to 4 | P-256 |
 | 6 | `_stellar-pay.acme.com` TXT | `acme.com` zone key | P-256 |
 
-**Supported in version 1:** algorithm 13 (P-256) and algorithm 8 (RSA) with 2048-bit keys and exponent 65537; SHA-256 DS digests. Anything else returns a clear error. Some zones still use smaller RSA keys and will not work.
+**Supported keys:** RSA with SHA-256 (algorithm 8), exponent 65537 and 1024, 1280, 1536, 2048, 2560, 3072 or 4096 bits; P-256 (algorithm 13); Ed25519 (algorithm 15). DS digests must be SHA-256. Anything else returns a clear error. On 29 December 2026 this covered 1,317 of the 1,351 signed top-level domains.
+
+RSA-1024 is weak by today's standards, but `.org` and many other top-level domains sign with it. Refusing it would only mean that their domains cannot be paid. See section 7.
 
 **Root anchor:** KSK-2024, key tag 38696, SHA-256 digest `683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16`. It matches IANA's published `root-anchors.xml`, which is in the test fixtures.
 
@@ -78,9 +80,9 @@ Each rule gets at least one test that breaks it. They are listed at the end of t
    - Each TXT record holds one string. Every record at the name must be a valid payment string, whichever network it is for; any other text there is an error.
 
 **Signatures**
-9. RSA: rebuild the whole padded block and compare all 256 bytes. Never parse the padding. This is the class of flaw that hit ENS.
+9. RSA: rebuild the whole padded block and compare all of it. Never parse the padding. This is the class of flaw that hit ENS.
 10. RSA: reject a signature value that is not below the modulus.
-11. P-256: Stellar's built-in check rejects "high S" signatures, which DNS servers may legitimately produce. Convert S to its low form first. **Without this, roughly half of real signatures would fail at random.**
+11. P-256: Stellar's built-in check rejects "high S" signatures, which DNS servers may legitimately produce. Convert S to its low form first. **Without this, roughly half of real signatures would fail at random.** Ed25519 goes to Stellar's built-in check as it is.
 
 **Time**
 12. The ledger time must be inside every signature's validity window.
@@ -102,7 +104,8 @@ Each rule gets at least one test that breaks it. They are listed at the end of t
 | 8 | `rule_8_one_payment_string_per_network`, `invalid_strings` |
 | 9 | `malformed_padding_is_refused` |
 | 10 | `signature_not_below_modulus_is_refused` |
-| 11 | `high_s_is_converted` |
+| 11 | `high_s_is_converted`; for Ed25519, `rfc8080_signature_verifies`, `malformed_input_is_refused` |
+| Key kinds | `every_supported_key_is_accepted_in_every_zone`, `other_key_sizes_are_refused`, `other_key_shapes_are_refused` |
 | 9 to 11, in a chain | `rules_9_to_11_apply_in_the_chain` |
 | 12 | `rule_12_every_signature_must_be_current` |
 | 13 | `rule_13_binding_expires_with_the_chain_or_after_7_days`; in the registry, `binding_expires` |
@@ -171,23 +174,25 @@ The constructor creates exactly three rules. Whoever signs must name the rule th
 | Supplier's DNS account hacked | **Delayed, not stopped.** The waiting period gives time to act on the warning (section 12) and remove the domain | `changed_address_can_be_stopped_during_the_wait`, and the watcher's tests in `demo/test` |
 | Old address proven after the supplier changed it, before anyone submits the new record | **Not stopped** while the old signature is valid, which can be years. The Registry cannot see DNS, so it does not know a newer record exists. Submitting the new record closes the gap, and anyone may do it. The watcher does so within minutes, for as long as someone runs it | None: the contracts cannot know. `a change in DNS is submitted at once` covers the watcher |
 | Admin keys stolen | **Delayed, not stopped.** A thief must first approve a domain of their own, which starts the waiting period. They can also raise the spending limit and lock the real admins out | `waiting_period_also_runs_from_the_approval` |
+| A top-level domain's RSA-1024 key is broken | **Delayed, not stopped.** The thief can forge a proof for any domain below it. The new address still has to wait, and the watcher warns about it | The same as for a hacked DNS account |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept | None |
 
-The last four go in the README as stated limits.
+The last five go in the README as stated limits.
 
 ## 8. What I have already checked
 
 | Check | Result |
 |---|---|
-| RSA-2048 in contract code | 23.9M CPU instructions, 5.5 KB contract, tampered signature refused |
+| RSA-2048 in contract code | 23.9M CPU instructions, tampered signature refused. RSA-4096 takes about four times as much |
 | Same code on **real DNS data** | Three real signed record sets from 2019 verified: root keys, `xyz` DS, `xyz` keys. They come from ENS's public test file |
 | P-256, built in | 3.3M instructions |
-| One full proof in the release `registry`, parsing and storage included | 58M of the 400M instructions allowed, on testnet with the test chain |
-| Real chains on testnet | `probe` accepted the live chains of `cloudflare.com` and `nic.online` on 23 Dec 2026 |
+| One full proof in the release `registry`, parsing and storage included | 56M of the 400M instructions allowed (`make budget`) |
+| The most expensive real chain found, `nic.ar` with two RSA-4096 signatures | 231M instructions for its first five steps, and accepted [on testnet](https://stellar.expert/explorer/testnet/tx/3a704aba08f74eca015ddc6144669f4dab812e01e18005cf3f6a8ef2272e4390) |
+| Real chains on testnet | `probe` accepted the live chains of `cloudflare.com`, `ietf.org`, `nic.ar` and `nic.pg` on 29 Dec 2026 |
 | High-S signatures | Refused by Stellar's host code, confirmed in source |
 | Company account on testnet | Two allowed payments and six refused ones, each a real transaction (listed in the README) |
 | Ways around the policy | Tests try each one against the built contracts: default rules, rules without the policy, removing the policy, other rule numbers, missing signatures, other token calls |
-| Agreement with a standard library | 51 real domains: the same 34 accepted by our verifier and by one built on `hickory-proto`; the other 17 use a top-level domain with an RSA key under 2048 bits, which we refuse |
+| Agreement with a standard library | 57 real domains, all accepted by our verifier and by one built on `hickory-proto` |
 | Random damage | 60,000 damaged chains with valid signatures: everything we accepted meant the same to the second verifier |
 | A real payment record | `clabs-ether.online` was proven and paid on testnet on 29 Dec 2026. Its recorded chain is a test: `real_payment_record_verifies` |
 
@@ -207,11 +212,11 @@ The last four go in the README as stated limits.
 
 **Cut first if late, in this order:** attack page polish, muxed address support, demo video. **Never cut:** section 5 tests, the one-command demo.
 
-**Stretch only:** automatic root key rollover, more RSA key sizes, caching the `.com` step.
+**Stretch only:** automatic root key rollover, more RSA key sizes (done on 29 December), caching the `.com` step.
 
 ## 10. Building before we own a domain
 
-Everything except the last proof was built and tested without a domain. Adding `clabs-ether.online` on 29 December changed no contract code.
+Everything except the last proof was built and tested without a domain. Adding `clabs-ether.online` on 29 December needed no change to the contracts.
 
 **Two deployments of the same Wasm**
 
@@ -253,7 +258,11 @@ These did not prove that a `_stellar-pay` record on a real domain passes end to 
 
 ## 12. Added after the first six milestones
 
-None of these changes a deployed contract.
+Only the first one changes a contract.
+
+**More kinds of keys.** The first registry took only RSA-2048 and P-256. That left out `.org`, `.io` and `.de`, two thirds of the signed top-level domains in all. A registry cannot be changed, so on 29 December 2026 a new one was deployed, with a new probe and new payee policies. The policies' code is the same. A company opened on the earlier registry stays with it.
+
+**Trying the account without a wallet.** On a company's page, anyone can enter an address and ask whether the account would pay it. The app has the network run the transfer as if a clerk of the company had asked, including the account's own check of its policy. The network needs no signature for such a preview, and nothing is sent. A real payment by a clerk goes through the same preview first.
 
 **Address-change warning.** A real wallet change and a break-in at the supplier's DNS look the same to the contracts. Only a person can tell them apart, by calling the supplier, so someone has to be told while the waiting period runs.
 - The watcher warns when the address that the registry holds for a domain is not the last one it saw. It compares with the registry, not only with DNS, because a thief may have submitted the change and put the DNS back.
@@ -297,9 +306,9 @@ The account has no way out for its money except a payment to a proven address of
 1. **Approve a domain of its own.** A clerk can then always send the balance to an address that this domain publishes, within the daily limit. The address can be chosen later, when it is needed.
 2. **Set up a backup key.** All admins together add a second rule for calls to the account itself, signed by one of them and a key kept offline. Those two can then replace a lost admin (`backup_key_replaces_a_lost_admin`). They can also change every signer, so the offline key needs the same care as an admin's.
 
-**When the registry can stop accepting proofs.** The verifier accepts RSA keys of exactly 2048 bits. The root zone signs its records with such a key today. ICANN's [proposal](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) for its next key change, from RSA to P-256, first cuts the root's zone signing key to 1536 bits. ICANN [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. From then on step 2 of every real proof would fail, whatever the top-level domain. Later in the same change the root key itself is replaced, which this registry cannot follow either.
+**When the registry can stop accepting proofs.** The registry trusts one root key, KSK-2024, for good. ICANN's [proposal](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) for its next key change, from RSA to P-256, first cuts the root's zone signing key to 1536 bits. ICANN [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. The registry accepts a 1536-bit key, so that step does no harm. Later in the same change the root key itself is replaced, and this registry cannot follow. Once KSK-2024 no longer signs the root's keys, step 1 of every real proof fails, whatever the top-level domain.
 
-So the first work after the hackathon, before any real money, is a verifier that accepts 1536-bit keys, a registry that follows new root keys, and a slow, visible way for an account to move to a newer registry.
+So the first work after the hackathon, before any real money, is a registry that follows new root keys, and a slow, visible way for an account to move to a newer registry.
 
 ## 14. Words used here
 

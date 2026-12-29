@@ -94,7 +94,7 @@ fn malformed_padding_is_refused() {
         assert_eq!(verify(&good), Ok(()), "{len} bytes");
 
         // Signing with a large key is slow, so skip most of the plain padding.
-        let plain = |at: &usize| len > 256 && at % 16 != 0 && (4..len - 56).contains(at);
+        let plain = |at: &usize| len > 256 && !at.is_multiple_of(16) && (4..len - 56).contains(at);
         for at in (0..len).filter(|at| !plain(at)) {
             let mut block = good.clone();
             block[at] ^= 1;

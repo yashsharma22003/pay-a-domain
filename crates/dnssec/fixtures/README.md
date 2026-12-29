@@ -1,6 +1,7 @@
 # Test fixtures
 
 - `test_rsa_key.json`: throwaway RSA key made for the synthetic test chain.
+- `test_rsa_keys_other_sizes.json`: throwaway keys of the other supported sizes.
 - `live_cloudflare_com_2026-12-22.json`: the DNSSEC chain from the root to the
   `_dmarc.cloudflare.com` TXT record, captured by `prover` on 2026-12-22 at
   12:50:14 UTC. Tests verify it at that time; its first signature expired the
@@ -11,6 +12,8 @@
 - `real_domains_2026-12-23.json`: chains from the root to the keys of 51 signed
   domains, fetched from Google Public DNS on 2026-12-23. Each distinct signed
   set is stored once, and `chains` lists the five sets for each domain.
+- `real_domains_2026-12-29.json`: the same for six domains with less common keys:
+  RSA-2560, RSA-4096 and Ed25519. Fetched on 2026-12-29.
 - `root-anchors.xml`: published by IANA at
   <https://data.iana.org/root-anchors/root-anchors.xml>, fetched 2026-12-22.
 - `ens_2019.json`: real DNSSEC record sets for `_ens.ethlab.xyz` from March 2019,

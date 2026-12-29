@@ -45,8 +45,8 @@ Domains are lowercase, without a final dot: `acme.com`.
 
 | Registry | Trusts | Use it for |
 |---|---|---|
-| `CCA2HKOQU4JNJCBNWUHVCXTYOCKGLKDE3MCNEMYBDESF66UNYZIS2PP4` | The DNS root key | Real domains |
-| `CCA5YYIUIHNPLPQ5SBECOXQAFPPOSFOIO5UH7U6NIF5YOSU6HPFWCPZS` | A test key that is public | Trying it with `.test` domains. Never for anything of value |
+| `CDZK3OGALQDY27PP5MATOV2ILAUASJLTUV3J47SZOOIGKOHVPGIR3GRS` | The DNS root key | Real domains |
+| `CAC7LROBHOEWDB5K4NTLD3KJKQ2CC227MP5DVIJUFR6AYXO2ZZHUFIBO` | A test key that is public | Trying it with `.test` domains. Never for anything of value |
 
 Both are on testnet and run the same code. Pass the address in your constructor, so that nobody can swap the registry later.
 
@@ -69,11 +69,11 @@ stellar contract build
 stellar contract deploy --wasm target/wasm32v1-none/release/grant_payout.wasm \
   --source-account me --network testnet -- --settings '{
     "admin": "G...", "token": "C...", "waiting_period": 60,
-    "registry": "CCA5YYIUIHNPLPQ5SBECOXQAFPPOSFOIO5UH7U6NIF5YOSU6HPFWCPZS" }'
+    "registry": "CAC7LROBHOEWDB5K4NTLD3KJKQ2CC227MP5DVIJUFR6AYXO2ZZHUFIBO" }'
 stellar contract invoke --id C... --source-account me --network testnet -- \
   award --domain acme.test --amount 1000000000
 stellar contract invoke --id C... --source-account me --network testnet -- \
   pay --domain acme.test
 ```
 
-Send the contract some of the token before the last step. On 23 December 2026 this paid 100 test XLM to the address of `acme.test`: [transaction](https://stellar.expert/explorer/testnet/tx/977d0a3c5c0e2731b90ae50fa39f6bffdc71fd75e9cdfcc3496ed24befeae77a).
+Send the contract some of the token before the last step. On 29 December 2026 this paid 100 test XLM to the address of `acme.test`: [transaction](https://stellar.expert/explorer/testnet/tx/1641639d459c59b731c38c793a47a973faba73cbd94bc376afbd9574f40fbbd9).

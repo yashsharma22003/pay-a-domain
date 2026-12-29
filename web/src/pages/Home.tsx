@@ -13,7 +13,7 @@ const EXAMPLE = "paypal.com";
 
 /** A company on testnet that paid a real domain, for visitors without an account. */
 const PAID = {
-  account: "CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP",
+  account: "CD7Y67NI3WCRWNQDV36LLQ2NN6YKGPIFZYHHEPKV2Z2FBU5QEDYE5P5G",
   domain: "clabs-ether.online",
 };
 
