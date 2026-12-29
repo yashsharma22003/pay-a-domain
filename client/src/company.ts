@@ -18,6 +18,7 @@ import {
   send,
   sendRefused,
   type Signer,
+  tryOut,
 } from "./network.ts";
 import { argsOf, type Proposal, propose } from "./proposal.ts";
 import { RULE } from "./smart-account.ts";
@@ -93,6 +94,11 @@ export type Payment =
   | { allowed: true; hash: string }
   /** `hash` is missing if the payment was stopped before it was sent. */
   | { allowed: false; reason: Reason; hash?: string };
+
+/** The same answer from a preview, so there is no transaction. */
+export type Answer =
+  | { allowed: true; hash?: undefined }
+  | { allowed: false; reason: Reason; hash?: undefined };
 
 export interface CompanyInit {
   account: string;
@@ -347,13 +353,7 @@ export class Company {
    */
   async pay(to: string, amount: bigint): Promise<Payment> {
     const clerk = present(this.#clerk, "clerk");
-    const acting = { account: this.account, rule: this.#payRule };
-    const policy = await policyOf(this.account);
-    const call = {
-      contract: this.token,
-      method: "transfer",
-      args: [address(this.account), address(to), i128(amount)],
-    };
+    const { call, acting, policy } = await this.#payment(to, amount);
     try {
       const { hash, resources } = await invoke(clerk, call, acting);
       if (isAccount(to)) this.#lastAllowed = { resources, recipient: to };
@@ -369,6 +369,34 @@ export class Company {
       if (onLedger === undefined) throw new Error(`${hash} failed for another reason`);
       return { allowed: false, reason: onLedger, hash };
     }
+  }
+
+  /**
+   * What the account would answer if this clerk asked for a payment. The
+   * network runs the account's own checks and sends nothing, so anyone may ask.
+   */
+  async wouldPay(clerk: string, to: string, amount: bigint): Promise<Answer> {
+    const { call, acting, policy } = await this.#payment(to, amount);
+    try {
+      await tryOut(clerk, call, acting);
+      return { allowed: true };
+    } catch (error) {
+      const reason = error instanceof Refused ? reasonFor(error.events, policy) : undefined;
+      if (reason === undefined) throw error;
+      return { allowed: false, reason };
+    }
+  }
+
+  async #payment(to: string, amount: bigint) {
+    return {
+      call: {
+        contract: this.token,
+        method: "transfer",
+        args: [address(this.account), address(to), i128(amount)],
+      },
+      acting: { account: this.account, rule: this.#payRule },
+      policy: await policyOf(this.account),
+    };
   }
 
   /** The contract call for an action, and the rule that allows it. */

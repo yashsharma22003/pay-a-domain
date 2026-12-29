@@ -21,15 +21,19 @@ interface Props {
 /** A ledger closes about every five seconds, so its clock is a little behind. */
 const LEDGER_LAG_MS = 6_000;
 const DAY_MS = 86_400_000;
+const TRIAL_AMOUNT = "10";
 
 export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
   const payee = isAddress(typed) ? typed : cleaned(typed);
   const { supplier, busy, attempt, roles, history = [] } = company;
   const error = company.part === "slip" ? company.error : undefined;
-  const [amount, setAmount] = useState("");
   const now = useNow();
   const working = busy !== undefined;
   const isClerk = roles.includes("clerk");
+  const isAdmin = roles.includes("admin");
+  const [typedAmount, setAmount] = useState<string>();
+  // A clerk pays a bill. Everyone else only tries the account out.
+  const amount = typedAmount ?? (isClerk ? "" : TRIAL_AMOUNT);
   const currency = currencyOf(record.token);
   const current = supplier?.domain === payee ? supplier : undefined;
   const state = typeof current?.onStellar === "object" ? current.onStellar : undefined;
@@ -45,7 +49,8 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (address !== undefined && isClerk) void company.pay(address, value);
+    if (address === undefined) return;
+    void (isClerk ? company.pay(address, value) : company.ask(address, value));
   }
 
   const published = current?.lookup.status === "published" ? current.lookup.address : undefined;
@@ -53,6 +58,11 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
   const waiting = state && state.payableFrom.getTime() + LEDGER_LAG_MS - now > 0;
   // The account checks all of this itself. Here it only saves the clerk a try.
   const payable = isAddress(payee) || (state !== undefined && current!.linked && !waiting);
+  // Trying is also for addresses that still have to wait, to see the refusal.
+  const triable = !isClerk && address !== undefined && record.clerks.length > 0;
+  const approved = domainsOf(history)
+    .filter(({ state }) => state === "approved")
+    .map(({ domain }) => domain);
   const same = paymentsOf(history).find(
     (event) =>
       event.type === "paid" &&
@@ -64,7 +74,7 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
     <form className="slip" onSubmit={submit}>
       <div className="order">
         <Payee label="Pay" value={typed} onChange={(text) => onPayee(text.trim())} />
-        {isClerk && (
+        {(isClerk || triable) && (
           <label className="amount">
             <span className="hidden">Amount</span>
             <input
@@ -84,14 +94,18 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
         <div className="decision">
           {attempt && attempt.address === address && <Stamp attempt={attempt} />}
           {isAddress(payee) ? (
-            <p>
-              This is a bare address, not a domain. The account checks every payment itself, so you
-              can try to pay it.
-            </p>
+            !attempt && (
+              <p>
+                This is a bare address, not a domain. The account checks every payment itself, so
+                you can try to pay it.
+              </p>
+            )
+          ) : payee === "" && !isClerk && !isAdmin ? (
+            <Trial record={record} domain={approved[0]} onPayee={onPayee} />
           ) : current ? (
             <SupplierStatus
               supplier={current}
-              approved={domainsOf(history).filter(({ state }) => state === "approved").map(({ domain }) => domain)}
+              approved={approved}
               company={company}
               waiting={waiting ? state.payableFrom.getTime() + LEDGER_LAG_MS - now : 0}
             />
@@ -109,10 +123,20 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
               {working ? `${busy}…` : value > 0 ? `Pay ${value.toLocaleString("en")} ${currency}` : "Enter an amount"}
             </button>
           )}
-          {!isClerk && payable && !company.roles.includes("admin") && (
+          {triable && (
+            <>
+              <button className="primary" disabled={working || !(value > 0)}>
+                {working ? `${busy}…` : "Would the account pay this?"}
+              </button>
+              <p className="note">
+                The account on Stellar answers as if one of its clerks had asked. Nothing is sent.
+              </p>
+            </>
+          )}
+          {!isClerk && payable && !isAdmin && (
             <ConnectWallet primary={false} why="Only the company’s clerks can pay. If you are one, connect your wallet." />
           )}
-          {!isClerk && payable && company.roles.includes("admin") && (
+          {!isClerk && payable && isAdmin && (
             <p>You are an admin of this account. Its clerks make the payments.</p>
           )}
           {error && !(company.unread && current) && <p role="alert">{error}</p>}
@@ -151,3 +175,35 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
   );
 }
 
+
+interface TrialProps {
+  record: CompanyRecord;
+  /** A domain the company approved, if there is one. */
+  domain: string | undefined;
+  onPayee(payee: string): void;
+}
+
+/** What a visitor can type to see the account decide. */
+function Trial({ record, domain, onPayee }: TrialProps) {
+  const clerk = record.clerks[0]?.address;
+  return (
+    <>
+      <p>
+        Try to get money out of this account. Enter any Stellar address, such as your own, or a
+        domain. The account answers, and you need no wallet.
+      </p>
+      <div className="actions">
+        {clerk && (
+          <button type="button" onClick={() => onPayee(clerk)}>
+            Its own clerk’s wallet
+          </button>
+        )}
+        {domain && (
+          <button type="button" onClick={() => onPayee(domain)}>
+            {domain}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

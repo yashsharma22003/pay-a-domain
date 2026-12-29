@@ -70,7 +70,8 @@ function FindCompany() {
       </label>
       <button disabled={!valid}>Show it</button>
       <p className="note">
-        No address at hand? <a href={companyUrl(PAID.account, PAID.domain)}>See the company that paid {PAID.domain}</a>
+        No address at hand? <a href={companyUrl(PAID.account)}>Try to get money out of a real one</a>,
+        or <a href={companyUrl(PAID.account, PAID.domain)}>see how it paid {PAID.domain}</a>.
       </p>
       {companies.length > 0 && (
         <p className="note">

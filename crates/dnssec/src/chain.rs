@@ -1,7 +1,7 @@
 //! The rules in section 5 of docs/spec.md. Comments give the rule numbers.
 use crate::{
-    p256, payment, rsa, Crypto, DnsKey, Ds, Error, Name, Network, Payment, RrSet, Rrsig,
-    ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256, TYPE_DNSKEY, TYPE_DS, TYPE_TXT,
+    ed25519, p256, payment, rsa, Crypto, DnsKey, Ds, Error, Name, Network, Payment, RrSet, Rrsig,
+    ALG_ED25519, ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256, TYPE_DNSKEY, TYPE_DS, TYPE_TXT,
 };
 
 /// The label under a zone that holds its payment string.
@@ -10,8 +10,9 @@ const PAYMENT_LABEL: &[u8] = b"_stellar-pay";
 /// A binding never outlives its proof by more than this.
 pub const MAX_BINDING_SECONDS: u64 = 7 * 24 * 60 * 60;
 
-/// DNSKEY data of the largest supported key: 4 bytes, then RFC 3110 RSA-2048.
-const MAX_KEY_DATA: usize = 4 + 4 + 256;
+/// DNSKEY data of the largest supported key: 4 bytes, then an RSA key as in
+/// RFC 3110, whose exponent takes 4 bytes.
+const MAX_KEY_DATA: usize = 4 + 4 + rsa::MAX_BYTES;
 const MAX_NAME: usize = 255;
 
 /// SHA-256 digest of a root key trusted from the start.
@@ -247,7 +248,10 @@ fn check_signer_and_time(zone: Name, rrsig: &Rrsig, now: u32) -> Result<(), Erro
 
 /// Rule 3: the one usable key that fits the RRSIG.
 fn find_key<'a>(keys: &RrSet<'a>, rrsig: &Rrsig) -> Result<DnsKey<'a>, Error> {
-    if !matches!(rrsig.algorithm, ALG_RSA_SHA256 | ALG_P256_SHA256) {
+    if !matches!(
+        rrsig.algorithm,
+        ALG_RSA_SHA256 | ALG_P256_SHA256 | ALG_ED25519
+    ) {
         return Err(Error::UnsupportedAlgorithm);
     }
     let mut found = None;
@@ -281,10 +285,10 @@ fn check_digest<'d>(
     let mut buffer = [0; MAX_NAME + MAX_KEY_DATA];
     let len = name.len() + key.data.len();
     if key.data.len() > MAX_KEY_DATA {
-        return Err(if key.algorithm == ALG_RSA_SHA256 {
-            Error::UnsupportedRsaKey
-        } else {
-            Error::InvalidP256Key
+        return Err(match key.algorithm {
+            ALG_RSA_SHA256 => Error::UnsupportedRsaKey,
+            ALG_P256_SHA256 => Error::InvalidP256Key,
+            _ => Error::InvalidEd25519Key,
         });
     }
     buffer[..name.len()].copy_from_slice(name);
@@ -308,6 +312,7 @@ fn check_signature(crypto: &impl Crypto, key: &DnsKey, step: &SignedSet) -> Resu
     match key.algorithm {
         ALG_RSA_SHA256 => rsa::verify(key.public_key, &crypto.sha256(step.data), step.signature),
         ALG_P256_SHA256 => p256::verify(crypto, key.public_key, step.data, step.signature),
+        ALG_ED25519 => ed25519::verify(crypto, key.public_key, step.data, step.signature),
         _ => Err(Error::UnsupportedAlgorithm),
     }
 }

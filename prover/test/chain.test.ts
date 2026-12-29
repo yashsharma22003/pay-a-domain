@@ -99,7 +99,7 @@ test("the longest-lived usable signature is chosen", async () => {
   const chain = await withTxtSignatures(
     { tag: 3001, signer, fill: 1 },
     { tag: 3001, signer, fill: 2, expiration: NOW + 20 },
-    { tag: 3001, signer, fill: 3, expiration: NOW + 30, algorithm: 15 },
+    { tag: 3001, signer, fill: 3, expiration: NOW + 30, algorithm: 14 },
     { tag: 9999, signer, fill: 4, expiration: NOW + 30 },
   );
   assert.equal(chain.sets[5]!.signature, "02".repeat(64));
@@ -110,7 +110,7 @@ test("each unusable signature has its own message", async () => {
   const cases: [Signature, RegExp][] = [
     [{ tag: 3001, signer: "com" }, /no signature signed by "acme.com"/],
     [{ tag: 3001, signer, labels: 2 }, /not a wildcard/],
-    [{ tag: 3001, signer, algorithm: 15 }, /supported algorithm/],
+    [{ tag: 3001, signer, algorithm: 14 }, /supported algorithm/],
     [{ tag: 9999, signer }, /key the previous step proves/],
     [{ tag: 3001, signer, expiration: NOW - 1 }, /valid now/],
     [{ tag: 3001, signer, inception: NOW + 1 }, /valid now/],

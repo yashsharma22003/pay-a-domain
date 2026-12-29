@@ -7,6 +7,7 @@ const CLASS_IN: u16 = 1;
 
 pub const ALG_RSA_SHA256: u8 = 8;
 pub const ALG_P256_SHA256: u8 = 13;
+pub const ALG_ED25519: u8 = 15;
 pub const DIGEST_SHA256: u8 = 2;
 
 /// RRSIG data up to and including the signer name (RFC 4034 section 3.1).

@@ -50,11 +50,11 @@ export async function readinessOf(domain: string): Promise<Readiness> {
     }),
   ]);
   if (keysRefused === "UnsupportedRsaKey" || keysRefused === "UnsupportedAlgorithm") {
-    return { status: "unsupported", by: weakSigner(zone.sets) };
+    return { status: "unsupported", by: refusedSigner(zone.sets) };
   }
   if (keysRefused !== undefined) return { status: "broken", problem: keysRefused };
   if (record instanceof ChainError) {
-    return record.missing
+    return record.kind === "missing"
       ? { status: "no record" }
       : { status: "bad record", problem: record.message };
   }
@@ -77,19 +77,25 @@ export async function readinessOf(domain: string): Promise<Readiness> {
 
 function explain(error: unknown, domain: string): Readiness {
   if (!(error instanceof ChainError)) throw error;
-  if (error.missing && error.owner === domain) return { status: "unsigned" };
-  if (error.missing) return { status: "unsupported", by: "ending" };
+  // The parent signs the domain's DS set. Everything before that is the ending's too.
+  const own = error.owner === domain && error.type === "DNSKEY";
+  if (error.kind === "unsupported") return { status: "unsupported", by: own ? "domain" : "ending" };
+  if (error.kind === "missing" && error.owner === domain) return { status: "unsigned" };
+  if (error.kind === "missing") return { status: "unsupported", by: "ending" };
   return { status: "broken", problem: error.message };
 }
 
-/** An RSA signature is as long as its key. The contract takes only 2048 bits. */
-function weakSigner(steps: SignedStep[]): "ending" | "domain" {
-  const DOMAIN_KEYS = 4;
-  const P256_BYTES = 64;
-  const RSA_2048_BYTES = 256;
-  const weak = steps.findIndex(({ signature }) => {
-    const bytes = signature.length / 2;
-    return bytes !== P256_BYTES && bytes !== RSA_2048_BYTES;
+/** Step of a proof that the domain signs with its own key. */
+const DOMAIN_KEYS = 4;
+const RSA = 8;
+/** The sizes in crates/dnssec/src/rsa.rs. */
+const RSA_BITS = [1024, 1280, 1536, 2048, 2560, 3072, 4096];
+
+/** Whose key the contract refused. An RSA signature is as long as its key. */
+function refusedSigner(steps: SignedStep[]): "ending" | "domain" {
+  const refused = steps.findIndex(({ data, signature }) => {
+    const algorithm = parseInt(data.slice(4, 6), 16);
+    return algorithm === RSA && !RSA_BITS.includes(signature.length * 4);
   });
-  return weak === DOMAIN_KEYS ? "domain" : "ending";
+  return refused === DOMAIN_KEYS ? "domain" : "ending";
 }

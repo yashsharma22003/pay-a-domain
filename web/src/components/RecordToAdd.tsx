@@ -24,8 +24,8 @@ export function RecordToAdd({ domain, result, wallet }: Props) {
       <section className="dns">
         <h2>What would help</h2>
         <p>
-          Nothing its owner can set. Domains under .com, .net, .in and .online work, and so do some
-          country endings.
+          Nothing its owner can set, but most other endings work, such as .com, .org, .io, .in and
+          .online.
         </p>
       </section>
     );

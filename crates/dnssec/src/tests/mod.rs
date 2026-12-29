@@ -1,6 +1,7 @@
 mod anchor;
 mod build;
 mod chain;
+mod ed25519;
 mod fixtures;
 mod live;
 mod p256;

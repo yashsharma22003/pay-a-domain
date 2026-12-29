@@ -110,9 +110,19 @@ test("each role does its part, and the thief gets nothing", async () => {
   // Anyone with the link sees the same, and has no button to change it.
   const company = new URL(admin.page.url()).hash;
   await visitor.open(company);
-  await visitor.page.getByRole("button", { name: domain }).click();
+  await visitor.page.locator(".rows").getByRole("button", { name: domain }).click();
   await visitor.page.getByText("The domain’s own signatures prove this address").waitFor();
   assert.equal(await visitor.page.getByRole("button", { name: /^(Pay|Stop|Approve|Add)/ }).count(), 0);
+  // Without a wallet, the account's own answer is still a click away.
+  const tryOut = async (payee: string, stamp: string, why: RegExp) => {
+    await visitor.page.getByPlaceholder("supplier.com").fill(payee);
+    await visitor.press("Would the account pay this?");
+    const answer = visitor.page.locator(".answer");
+    await answer.getByText(stamp, { exact: true }).waitFor();
+    assert.match(await answer.innerText(), why);
+    assert.equal(await answer.getByRole("link").count(), 0);
+  };
+  await tryOut(thiefKey.publicKey(), "Refused", /does not belong to any domain the company approved/);
 
   // The clerk pays the domain, and then falls for an email.
   await clerk.open(`${company}/${domain}`);
@@ -136,6 +146,7 @@ test("each role does its part, and the thief gets nothing", async () => {
   await answer.getByText("Refused").waitFor();
   assert.match(await answer.innerText(), /does not belong to any domain the company approved/);
   assert.equal(await answer.getByRole("link", { name: "See it on Stellar" }).count(), 1);
+  await tryOut(domain, "Allowed", /would pay this address.*nothing was sent/s);
 
   // Someone changes the record. The admin sees it and stops the domain.
   records[domain] = nextKey.publicKey();

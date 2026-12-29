@@ -32,7 +32,8 @@ pub enum Error {
     InvalidRecord = 13,
 
     // Signatures
-    /// The RSA key is not 2048 bits with exponent 65537.
+    /// The RSA key has an exponent other than 65537, or a size that `rsa` does
+    /// not list.
     UnsupportedRsaKey = 20,
     /// The signature has the wrong length for its algorithm.
     SignatureLength = 21,
@@ -42,6 +43,8 @@ pub enum Error {
     BadSignature = 23,
     /// The P-256 key is not 64 bytes.
     InvalidP256Key = 24,
+    /// The Ed25519 key is not 32 bytes.
+    InvalidEd25519Key = 25,
 
     // Chain
     /// The proof does not have exactly the steps this check needs.
@@ -50,7 +53,7 @@ pub enum Error {
     WrongOwner = 31,
     /// The signer is not the zone that must sign this set.
     WrongSigner = 32,
-    /// The signature algorithm is neither 8 nor 13.
+    /// The signature algorithm is not 8, 13 or 15.
     UnsupportedAlgorithm = 33,
     /// No proven key has the RRSIG's key tag and algorithm.
     KeyNotFound = 34,

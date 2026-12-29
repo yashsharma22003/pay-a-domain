@@ -6,10 +6,11 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# No runtime dependencies: hashing and P-256 are supplied by the caller.
+# No runtime dependencies: hashing and elliptic curves are supplied by the caller.
 [dependencies]
 
 [dev-dependencies]
+ed25519-dalek = "2.2.0"
 hex = "0.4.3"
 hickory-proto = { version = "0.26.4", default-features = false, features = ["dnssec-ring", "std"] }
 num-bigint = "0.4.6"

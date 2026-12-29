@@ -13,7 +13,8 @@ use hickory_proto::{
 use p256::ecdsa::{signature::Verifier as _, Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 
-/// What a contract gets from Stellar: SHA-256, and P-256 with low `s` only.
+/// What a contract gets from Stellar: SHA-256, P-256 with low `s` only, and
+/// strict Ed25519.
 pub struct TestCrypto;
 
 impl Crypto for TestCrypto {
@@ -27,6 +28,11 @@ impl Crypto for TestCrypto {
         };
         let signature = Signature::from_slice(signature).expect("checked range");
         signature.normalize_s() == signature && key.verify(message, &signature).is_ok()
+    }
+
+    fn verify_ed25519(&self, public_key: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool {
+        ed25519_dalek::VerifyingKey::from_bytes(public_key)
+            .is_ok_and(|key| key.verify_strict(message, &signature.into()).is_ok())
     }
 }
 

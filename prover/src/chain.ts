@@ -3,7 +3,7 @@ import { decodeRrsig, keyTag, labelCount, signingOrder, TYPE, type Rr } from "./
 
 /** IANA root key KSK-2024, the only root key the verifier trusts. */
 const ROOT_KEY_TAG = 38696;
-const SUPPORTED_ALGORITHMS = [8, 13];
+const SUPPORTED_ALGORITHMS = [8, 13, 15];
 const DIGEST_SHA256 = 2;
 
 export type SetType = "DNSKEY" | "DS" | "TXT";
@@ -33,14 +33,14 @@ export interface ZoneSteps {
 export class ChainError extends Error {
   readonly owner: string;
   readonly type: SetType;
-  /** The set does not exist, rather than being unusable. */
-  readonly missing: boolean;
+  /** The set does not exist, or its signatures are of a kind the verifier does not know. */
+  readonly kind: "missing" | "unsupported" | "unusable";
 
-  constructor(owner: string, type: SetType, problem: string, missing = false) {
+  constructor(owner: string, type: SetType, problem: string, kind: ChainError["kind"] = "unusable") {
     super(`${owner || "."} ${type}: ${problem}`);
     this.owner = owner;
     this.type = type;
-    this.missing = missing;
+    this.kind = kind;
   }
 }
 
@@ -124,14 +124,15 @@ export function pickSet(
   keyTags: number[],
   now: number,
 ): SignedSet {
-  const fail = (problem: string) => new ChainError(name, type, problem);
+  const fail = (problem: string, kind?: ChainError["kind"]) =>
+    new ChainError(name, type, problem, kind);
   if (dataOf(answers, name, TYPE.CNAME).length > 0) {
     throw fail("the name is a CNAME, which is not supported");
   }
   const data = dataOf(answers, name, TYPE[type]);
   if (data.length === 0) {
     const hint = type === "DS" ? " (no such domain, or it does not use DNSSEC)" : "";
-    throw new ChainError(name, type, `no such record${hint}`, true);
+    throw new ChainError(name, type, `no such record${hint}`, "missing");
   }
   const signatures = dataOf(answers, name, TYPE.RRSIG)
     .map(decodeRrsig)
@@ -141,11 +142,13 @@ export function pickSet(
   const requirements: [string, (sig: (typeof signatures)[number]) => boolean][] = [
     [`signed by "${signer || "."}"`, (sig) => sig.signer === signer],
     ["from an exact name, not a wildcard", (sig) => sig.labels === labelCount(name)],
-    ["with a supported algorithm (8 or 13)", (sig) => SUPPORTED_ALGORITHMS.includes(sig.algorithm)],
     ["made by a key the previous step proves", (sig) => keyTags.includes(sig.keyTag)],
     ["valid now", (sig) => sig.inception <= now && now <= sig.expiration],
   ];
-  let usable = signatures;
+  let usable = signatures.filter((sig) => SUPPORTED_ALGORITHMS.includes(sig.algorithm));
+  if (usable.length === 0) {
+    throw fail("no signature with a supported algorithm (8, 13 or 15)", "unsupported");
+  }
   for (const [description, accepts] of requirements) {
     usable = usable.filter(accepts);
     if (usable.length === 0) throw fail(`no signature ${description}`);

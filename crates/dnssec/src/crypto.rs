@@ -11,4 +11,7 @@ pub trait Crypto {
     /// of returning false, as Stellar's does, so callers never try several
     /// keys in turn.
     fn verify_p256(&self, public_key: &[u8; 65], message: &[u8], signature: &[u8; 64]) -> bool;
+
+    /// Checks an Ed25519 signature. It may abort like `verify_p256`.
+    fn verify_ed25519(&self, public_key: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool;
 }

@@ -3,7 +3,7 @@
 //! can refuse it.
 use super::{
     build::{txt, wire, Set},
-    fixtures::{ens_2019, sha256, RsaKey, TestCrypto},
+    fixtures::{ens_2019, padded_block, sha256, RsaKey, TestCrypto},
     payment::{key as account_key, ADDRESS},
 };
 use crate::*;
@@ -19,21 +19,19 @@ const EXPIRATION: u32 = NOW as u32 + 30 * DAY;
 struct Key {
     flags: u16,
     protocol: u8,
-    /// `None` is the RSA test key.
-    secret: Option<SigningKey>,
+    secret: Secret,
+}
+
+#[derive(Clone)]
+enum Secret {
+    /// The RSA test key with this many bits.
+    Rsa(usize),
+    P256(SigningKey),
+    Ed25519(ed25519_dalek::SigningKey),
 }
 
 impl Key {
-    fn rsa(flags: u16) -> Self {
-        Self {
-            flags,
-            protocol: 3,
-            secret: None,
-        }
-    }
-
-    fn p256(flags: u16, seed: u8) -> Self {
-        let secret = Some(SigningKey::from_slice(&[seed; 32]).unwrap());
+    fn new(flags: u16, secret: Secret) -> Self {
         Self {
             flags,
             protocol: 3,
@@ -41,11 +39,25 @@ impl Key {
         }
     }
 
+    fn rsa(flags: u16) -> Self {
+        Self::new(flags, Secret::Rsa(2048))
+    }
+
+    fn p256(flags: u16, seed: u8) -> Self {
+        let secret = SigningKey::from_slice(&[seed; 32]).unwrap();
+        Self::new(flags, Secret::P256(secret))
+    }
+
+    fn ed25519(flags: u16, seed: u8) -> Self {
+        let secret = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        Self::new(flags, Secret::Ed25519(secret))
+    }
+
     fn algorithm(&self) -> u8 {
-        if self.secret.is_some() {
-            ALG_P256_SHA256
-        } else {
-            ALG_RSA_SHA256
+        match self.secret {
+            Secret::Rsa(_) => ALG_RSA_SHA256,
+            Secret::P256(_) => ALG_P256_SHA256,
+            Secret::Ed25519(_) => ALG_ED25519,
         }
     }
 
@@ -53,8 +65,11 @@ impl Key {
         let mut out = self.flags.to_be_bytes().to_vec();
         out.extend([self.protocol, self.algorithm()]);
         match &self.secret {
-            Some(key) => out.extend(&key.verifying_key().to_sec1_point(false).as_bytes()[1..]),
-            None => out.extend(RsaKey::load().public_key()),
+            Secret::Rsa(bits) => out.extend(RsaKey::with_bits(*bits).public_key()),
+            Secret::P256(key) => {
+                out.extend(&key.verifying_key().to_sec1_point(false).as_bytes()[1..]);
+            }
+            Secret::Ed25519(key) => out.extend(key.verifying_key().as_bytes()),
         }
         out
     }
@@ -76,11 +91,12 @@ impl Key {
 
     fn sign(&self, data: &[u8]) -> Vec<u8> {
         match &self.secret {
-            Some(key) => {
+            Secret::Rsa(bits) => RsaKey::with_bits(*bits).sign(data),
+            Secret::P256(key) => {
                 let signature: Signature = key.sign(data);
                 signature.to_bytes().to_vec()
             }
-            None => RsaKey::load().sign(data).to_vec(),
+            Secret::Ed25519(key) => ed25519_dalek::Signer::sign(key, data).to_bytes().to_vec(),
         }
     }
 }
@@ -243,8 +259,32 @@ fn good_chain_is_accepted() {
     );
 }
 
-// The real 2019 chain passes the root and xyz steps, then reaches a 1024-bit
-// key, which version 1 does not support.
+// Every kind of key works in every zone, for keys and for records.
+#[test]
+fn every_supported_key_is_accepted_in_every_zone() {
+    let rsa = [1024, 1280, 1536, 2048, 2560, 3072, 4096].map(Secret::Rsa);
+    let secrets = rsa
+        .into_iter()
+        .chain([Key::p256(0, 9).secret, Key::ed25519(0, 9).secret]);
+    for secret in secrets {
+        let pair = [257, 256].map(|flags| Key::new(flags, secret.clone()));
+        for zone in 0..3 {
+            let mut keys = Keys::new();
+            *[&mut keys.root, &mut keys.com, &mut keys.zone][zone] = pair.clone();
+            let chain = keys.chain();
+            let kind = (pair[0].algorithm(), pair[0].data().len());
+            assert!(chain.verify().is_ok(), "{kind:?}");
+            // The first step that the zone's own keys sign.
+            let mut signed = chain.signed();
+            signed[2 * zone].1[40] ^= 1;
+            let result = run(&signed, &chain.anchor, NOW);
+            assert_eq!(result, Err(Error::BadSignature), "{kind:?}");
+        }
+    }
+}
+
+// The real 2019 chain passes the root and xyz steps, then a step signed by a
+// 1024-bit key. It ends at a 512-bit key, which is too weak to accept.
 #[test]
 fn real_2019_chain_verifies_down_to_an_unsupported_key() {
     // KSK-2017, from root-anchors.xml.
@@ -260,10 +300,12 @@ fn real_2019_chain_verifies_down_to_an_unsupported_key() {
         .collect();
     let at = 1_552_658_805;
     assert_eq!(run(&signed, &ksk_2017, at), Err(Error::UnsupportedRsaKey));
-    // Breaking the last supported step stops it earlier, so that step ran.
-    let mut broken = signed.clone();
-    broken[COM_KEYS].1[255] ^= 1;
-    assert_eq!(run(&broken, &ksk_2017, at), Err(Error::BadSignature));
+    // Breaking a supported step stops it earlier, so that step ran.
+    for step in [COM_KEYS, ZONE_DS] {
+        let mut broken = signed.clone();
+        broken[step].1[127] ^= 1;
+        assert_eq!(run(&broken, &ksk_2017, at), Err(Error::BadSignature));
+    }
     assert_eq!(
         run(&signed, &ROOT_KSK_2024, at),
         Err(Error::NoTrustedDigest)
@@ -365,8 +407,12 @@ fn rule_3_key_tag_and_algorithm_must_match() {
     assert_eq!(refusal(|c| c.sets[TXT].key_tag ^= 1), Error::KeyNotFound);
     let error = refusal(|c| c.sets[TXT].algorithm = ALG_RSA_SHA256);
     assert_eq!(error, Error::KeyNotFound);
-    let error = refusal(|c| c.sets[TXT].algorithm = 15);
-    assert_eq!(error, Error::UnsupportedAlgorithm);
+    let error = refusal(|c| c.sets[TXT].algorithm = ALG_ED25519);
+    assert_eq!(error, Error::KeyNotFound);
+    for algorithm in [5, 7, 10, 14, 16] {
+        let error = refusal(|c| c.sets[TXT].algorithm = algorithm);
+        assert_eq!(error, Error::UnsupportedAlgorithm, "{algorithm}");
+    }
 }
 
 // Rule 3: DS records, anchors and tags are rebuilt to fit each bad key, so
@@ -509,15 +555,15 @@ fn rule_8_one_payment_string_per_network() {
 fn rules_9_to_11_apply_in_the_chain() {
     let good = chain();
     let mut signed = good.signed();
-    signed[ROOT_KEYS].1 = RsaKey::load().modulus().to_vec();
+    signed[ROOT_KEYS].1 = RsaKey::load().modulus();
     let result = run(&signed, &good.anchor, NOW);
     assert_eq!(result, Err(Error::SignatureOutOfRange));
 
     // Correct hash, but one padding byte differs.
     let mut signed = good.signed();
-    let mut block = rsa::test_access::block(&sha256(&signed[ROOT_KEYS].0));
+    let mut block = padded_block(&sha256(&signed[ROOT_KEYS].0), 256);
     block[100] = 0xfe;
-    signed[ROOT_KEYS].1 = RsaKey::load().sign_block(&block).to_vec();
+    signed[ROOT_KEYS].1 = RsaKey::load().sign_block(&block);
     assert_eq!(run(&signed, &good.anchor, NOW), Err(Error::BadSignature));
 
     let mut signed = good.signed();

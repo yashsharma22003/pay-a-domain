@@ -57,6 +57,7 @@ fuzz:
 # Runs the built registry and fails if one proof uses over 200M instructions.
 budget: build
 	REGISTRY_WASM=$(CURDIR)/$(WASM)/registry.wasm \
+	PROBE_WASM=$(CURDIR)/$(WASM)/probe.wasm \
 		cargo test -- --ignored --nocapture proof_fits_the_budget
 
 # Asks testnet which code each contract runs. Fails if this source does not

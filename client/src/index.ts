@@ -1,6 +1,7 @@
 export {
   actionOf,
   type AdminAction,
+  type Answer,
   type Binding,
   Company,
   deployment,

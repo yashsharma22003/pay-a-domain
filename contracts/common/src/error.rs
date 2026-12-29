@@ -44,6 +44,7 @@ mirror_errors! {
     SignatureOutOfRange = 22,
     BadSignature = 23,
     InvalidP256Key = 24,
+    InvalidEd25519Key = 25,
     WrongStepCount = 30,
     WrongOwner = 31,
     WrongSigner = 32,

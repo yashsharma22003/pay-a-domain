@@ -10,6 +10,7 @@ extern crate std;
 
 mod chain;
 mod crypto;
+pub mod ed25519;
 mod error;
 mod name;
 pub mod p256;
@@ -27,8 +28,8 @@ pub use error::Error;
 pub use name::Name;
 pub use payment::{Network, Payment};
 pub use record::{
-    DnsKey, Ds, Record, RrSet, Rrsig, ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256, TYPE_DNSKEY,
-    TYPE_DS, TYPE_TXT,
+    DnsKey, Ds, Record, RrSet, Rrsig, ALG_ED25519, ALG_P256_SHA256, ALG_RSA_SHA256, DIGEST_SHA256,
+    TYPE_DNSKEY, TYPE_DS, TYPE_TXT,
 };
 
 #[cfg(test)]

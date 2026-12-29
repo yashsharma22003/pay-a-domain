@@ -187,11 +187,17 @@ export async function send(
   operation: xdr.Operation,
   acting?: ActingFor,
 ): Promise<Receipt> {
-  const preview = await simulate(source.address, operation);
-  if (acting === undefined) return sendPreviewed(source, operation, preview);
-  const approved = approveAs(source.address, operation, preview, acting);
+  const { approved, preview } = await previewAs(await accountOf(source.address), operation, acting);
+  return sendPreviewed(source, approved, preview);
+}
+
+/** Has the network run a call without sending it. Needs nobody's signature. */
+async function previewAs(source: Account, operation: xdr.Operation, acting?: ActingFor) {
+  const preview = await simulate(source, operation);
+  if (acting === undefined) return { approved: operation, preview };
+  const approved = approveAs(source.accountId(), operation, preview, acting);
   // The first preview skips the account's own checks. This one runs them.
-  return sendPreviewed(source, approved, await simulate(source.address, approved));
+  return { approved, preview: await simulate(source, approved) };
 }
 
 async function sendPreviewed(
@@ -212,12 +218,12 @@ export async function sendApproved(
   auth: xdr.SorobanAuthorizationEntry[],
 ): Promise<Receipt> {
   const approved = withAuth(operation, auth);
-  return sendPreviewed(source, approved, await simulate(source.address, approved));
+  return sendPreviewed(source, approved, await simulate(await accountOf(source.address), approved));
 }
 
 /** Which authorizations a call would need, and as of which ledger. */
 export async function previewAuth(source: string, call: Call) {
-  const { result, latestLedger } = await simulate(source, operationFor(call));
+  const { result, latestLedger } = await simulate(await accountOf(source), operationFor(call));
   return { auth: result?.auth ?? [], ledger: latestLedger };
 }
 
@@ -227,12 +233,14 @@ export const latestLedger = async () =>
 export const invoke = (source: Signer, call: Call, acting?: ActingFor) =>
   send(source, operationFor(call), acting);
 
+/** What a call by `source` would do. Throws `Refused` if it would fail. */
+export const tryOut = (source: string, call: Call, acting: ActingFor) =>
+  previewAs(unfunded(source), operationFor(call), acting);
+
 /** Asks a contract without sending anything. */
 export async function read(call: Call): Promise<xdr.ScVal | undefined> {
-  // A preview needs a source account, but not one that exists.
-  const nobody = new Account(Keypair.random().publicKey(), "0");
-  const tx = builderFor(nobody, [operationFor(call)]).build();
-  return checked(await patient(() => server.simulateTransaction(tx))).result?.retval;
+  const nobody = unfunded(Keypair.random().publicKey());
+  return (await simulate(nobody, operationFor(call))).result?.retval;
 }
 
 /**
@@ -249,7 +257,7 @@ export async function sendRefused(
   recipient: string,
 ): Promise<{ hash: string; events: xdr.DiagnosticEvent[] }> {
   const operation = operationFor(call);
-  const preview = await simulate(source.address, operation);
+  const preview = await simulate(await accountOf(source.address), operation);
   const approved = approveAs(source.address, operation, preview, acting);
   const keys = (entry: xdr.LedgerKey[]) =>
     entry.map((key) => replaceAccount(key, allowed.recipient, recipient));
@@ -284,8 +292,11 @@ function builderFor(account: Account, operations: xdr.Operation[], fee = FEE_BID
 const builder = async (source: string, operations: xdr.Operation[], fee?: string) =>
   builderFor(await accountOf(source), operations, fee);
 
-async function simulate(source: string, operation: xdr.Operation) {
-  const tx = (await builder(source, [operation])).build();
+/** A preview needs a source account, but not one that exists. */
+const unfunded = (address: string) => new Account(address, "0");
+
+async function simulate(source: Account, operation: xdr.Operation) {
+  const tx = builderFor(source, [operation]).build();
   return checked(await patient(() => server.simulateTransaction(tx)));
 }
 

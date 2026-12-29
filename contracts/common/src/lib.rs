@@ -20,7 +20,7 @@ pub struct SignedSet {
     pub signature: Bytes,
 }
 
-/// Stellar's built-in SHA-256 and P-256.
+/// Stellar's built-in SHA-256, P-256 and Ed25519.
 pub struct HostCrypto<'e>(pub &'e Env);
 
 impl dnssec::Crypto for HostCrypto<'_> {
@@ -35,6 +35,16 @@ impl dnssec::Crypto for HostCrypto<'_> {
         self.0.crypto().secp256r1_verify(
             &BytesN::from_array(self.0, public_key),
             &digest,
+            &BytesN::from_array(self.0, signature),
+        );
+        true
+    }
+
+    /// A bad key or signature aborts the call instead of returning false.
+    fn verify_ed25519(&self, public_key: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> bool {
+        self.0.crypto().ed25519_verify(
+            &BytesN::from_array(self.0, public_key),
+            &Bytes::from_slice(self.0, message),
             &BytesN::from_array(self.0, signature),
         );
         true

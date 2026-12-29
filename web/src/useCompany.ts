@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AdminAction,
+  type Answer,
   Company,
   type CompanyEvent,
   companyHistory,
@@ -38,10 +39,10 @@ export interface Supplier {
   before: string | undefined;
 }
 
-/** The clerk's last attempt, with the account's answer. */
+/** The last payment asked for, with the account's answer. A visitor only gets a preview. */
 export interface Attempt {
   address: string;
-  payment: Payment;
+  payment: Payment | Answer;
 }
 
 export type CompanyView = ReturnType<typeof useCompany>;
@@ -231,6 +232,14 @@ export function useCompany(account: string) {
       await reload();
     });
 
+  /** Asks the account what it would say to one of its clerks. Sends nothing. */
+  const ask = (address: string, amount: number) =>
+    run("The account is deciding", async () => {
+      setAttempt(undefined);
+      const payment = await company!.wouldPay(record!.clerks[0]!.address, address, units(amount));
+      setAttempt({ address, payment });
+    });
+
   const deposit = (amount: number) =>
     run("Sign the deposit in your wallet", async () => {
       await transfer(signer!, record!.token, account, units(amount));
@@ -269,7 +278,7 @@ export function useCompany(account: string) {
 
   return {
     account, record, history, problem, roles, supplier, attempt, busy, error, unread, part,
-    select, clear, approve, stop, update, renew, pay, deposit, addClerk, removeClerk,
+    select, clear, approve, stop, update, renew, pay, ask, deposit, addClerk, removeClerk,
     setLimit, removeOldLimit, proposal,
     forget: () => setAttempt(undefined),
     retry: () => void run("Reading the ledger", refresh),

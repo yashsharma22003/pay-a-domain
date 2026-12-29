@@ -289,8 +289,8 @@ function Verdict({ domain, result, owner }: { domain: string; result: Readiness;
           <h2>No: a key is not supported</h2>
           <p>
             {result.by === "ending"
-              ? `The operator of ${ending} signs in a way this contract does not accept, usually with a key that is too short. No ${ending} domain can be paid for now.`
-              : `${domain} signs its DNS in a way this contract does not accept, usually with a key that is too short. Its DNS provider can change that.`}
+              ? `The operator of ${ending} signs with a kind of key this contract does not know. No ${ending} domain can be paid for now.`
+              : `${domain} signs its DNS with a kind of key this contract does not know. Its DNS provider can change that.`}
           </p>
         </>
       );
