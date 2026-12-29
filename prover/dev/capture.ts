@@ -1,6 +1,6 @@
 /**
  * Development only, and not part of the build: captures a chain that ends at a
- * TXT name other than `_stellar-pay`, because no public domain has that yet.
+ * TXT name of your choice, so that chains of other domains can be recorded.
  *
  * Usage: npm run capture -- <domain> <label> <file> [resolver]
  */

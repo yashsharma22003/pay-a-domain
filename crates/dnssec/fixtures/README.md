@@ -5,6 +5,9 @@
   `_dmarc.cloudflare.com` TXT record, captured by `prover` on 2026-12-22 at
   12:50:14 UTC. Tests verify it at that time; its first signature expired the
   next day.
+- `live_clabs-ether_online_2026-12-29.json`: the chain of `clabs-ether.online`, a
+  domain of this project, down to its `_stellar-pay` record. Fetched from Google
+  Public DNS on 2026-12-29 at 07:15:56 UTC.
 - `real_domains_2026-12-23.json`: chains from the root to the keys of 51 signed
   domains, fetched from Google Public DNS on 2026-12-23. Each distinct signed
   set is stored once, and `chains` lists the five sets for each domain.

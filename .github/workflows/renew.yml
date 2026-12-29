@@ -1,10 +1,11 @@
-# Keeps the demo domain's proof valid. Some DNS providers sign only a day
+# Keeps two proofs valid. Some DNS providers sign only a day
 # ahead, and GitHub starts scheduled jobs late or skips them. So this looks
 # every two hours, and renews a proof with up to 18 hours left. In practice
 # GitHub starts it every five to seven hours.
 #
-# Set the repository variable DOMAIN to choose the domain. Until then, it
-# watches a test domain, to show that the job works.
+# It follows our own domain on the registry that trusts the real DNS root, and
+# a test domain that the examples use. The repository variable DOMAIN replaces
+# the first one.
 #
 # To pass on a change within minutes, keep `make watch` running instead.
 name: Renew proof
@@ -21,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DOMAIN: ${{ vars.DOMAIN }}
+      DOMAIN: ${{ vars.DOMAIN || 'clabs-ether.online' }}
       # The address that acme.test already publishes. Its keys are not needed.
       TEST_ADDRESS: GC2POJIIGVASM7PNGH5WZX3TDADRYWYVWITUEOYESPIQN6RMWEG2W2QN
     steps:
@@ -32,6 +33,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run watch -w demo -- --once "$DOMAIN"
-        if: env.DOMAIN != ''
       - run: npm run watch -w demo -- --once "acme.test=$TEST_ADDRESS"
-        if: env.DOMAIN == ''
+        if: always()

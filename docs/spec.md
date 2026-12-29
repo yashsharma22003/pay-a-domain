@@ -1,6 +1,6 @@
 # Spec: Pay a Domain
 
-Draft 8, 24 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built, except that no real domain has been proven yet.
+Draft 9, 29 Dec 2026. For Stellar Hacks: Full Orbit. Everything here is built. `clabs-ether.online`, our own domain, was proven and paid on testnet on 29 December 2026.
 
 ## 1. What we are building
 
@@ -189,8 +189,7 @@ The last four go in the README as stated limits.
 | Ways around the policy | Tests try each one against the built contracts: default rules, rules without the policy, removing the policy, other rule numbers, missing signatures, other token calls |
 | Agreement with a standard library | 51 real domains: the same 34 accepted by our verifier and by one built on `hickory-proto`; the other 17 use a top-level domain with an RSA key under 2048 bits, which we refuse |
 | Random damage | 60,000 damaged chains with valid signatures: everything we accepted meant the same to the second verifier |
-
-**Not checked yet:** a `_stellar-pay` record on a real domain.
+| A real payment record | `clabs-ether.online` was proven and paid on testnet on 29 Dec 2026. Its recorded chain is a test: `real_payment_record_verifies` |
 
 ## 9. Milestones
 
@@ -212,14 +211,14 @@ The last four go in the README as stated limits.
 
 ## 10. Building before we own a domain
 
-Everything except the last proof is built and tested without a domain. Adding the domain later changes configuration, not code.
+Everything except the last proof was built and tested without a domain. Adding `clabs-ether.online` on 29 December changed no contract code.
 
 **Two deployments of the same Wasm**
 
 | | Demo registry | Real registry |
 |---|---|---|
 | Root anchor, set once in the constructor | Our own test root | IANA's KSK-2024 |
-| Domain | `acme.test` and a lookalike | The domain we buy |
+| Domain | `acme.test` and a lookalike | `clabs-ether.online` |
 | Code | Release build | The same release build, same Wasm hash |
 
 - The anchor is set in the constructor and no function can change it, so a test root cannot be switched on in the real registry. `anchors()` returns it, so anyone can check which root a registry trusts.
@@ -237,9 +236,9 @@ Everything except the last proof is built and tested without a domain. Adding th
 
 A chain for `probe` must be fetched just before it is sent, because some signatures last only a day or two.
 
-These do not prove that a `_stellar-pay` record on a real domain passes end to end. Only the real domain does, and the README must not claim it before then.
+These did not prove that a `_stellar-pay` record on a real domain passes end to end. Only the real domain did, on 29 December.
 
-**When the domain arrives**
+**Steps for a real domain**
 1. Turn on DNSSEC and add the `_stellar-pay` TXT record.
 2. Use the `payee-policy` tied to the real registry. It is already deployed; the demo policy keeps using the demo registry.
 3. Prove the domain on the supplier's page, then approve and pay it from a company account, each with its own wallet.

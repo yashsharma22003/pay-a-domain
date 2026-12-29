@@ -6,7 +6,7 @@
 
 ![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
-Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **No real domain has published a payment record yet**, so every payment so far went to a test domain. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
+Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **A real domain has been paid:** on 29 December 2026 a company account sent 25 test XLM to `clabs-ether.online`, after a contract had checked all six signatures from the DNS root key down ([transaction](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55)). The domain belongs to this project. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
 
 ## Why believe it
 
@@ -31,7 +31,7 @@ Business email compromise cost its victims [over $3 billion in 2025](https://the
 
 ## How to run
 
-The app is live, so nothing has to be installed. It has a page for each person, and each uses their own [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter), set to Test Net:
+The app is live, so nothing has to be installed. To look around first, open the [company that paid `clabs-ether.online`](https://yashsharma22003.github.io/pay-a-domain/#/company/CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP), without a wallet. The app has a page for each person, and each uses their own [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter), set to Test Net:
 
 | Who | Where they start | What they do |
 |---|---|---|
@@ -117,10 +117,10 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | Contracts, transactions and refusals | Real, on testnet. The refused payments of the scripted run were signed, sent and stopped by the account |
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger |
-| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payment to a bare address that was refused. A payment that succeeds needs a domain with a record |
-| Payment record on a real domain | **Not shown yet.** The registry that trusts the real DNS root is deployed, and still empty |
+| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payments: one to `clabs-ether.online` that succeeded, and one to a bare address that was refused |
+| Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
 | Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. The one-day policy is on testnet, and no payment has waited a full day yet |
-| Watcher | Real proofs and warnings on testnet for test domains. On real domains it has only met ones without a record so far |
+| Watcher | It follows `clabs-ether.online` and reports its address to a company account. The warning about a changed address has been shown for test domains |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
 [docs/not-yet-real.md](docs/not-yet-real.md) lists what each open point needs, and what a company would still miss.
@@ -170,6 +170,10 @@ Other transactions:
 | Its address changed by a newer record | [`40809f5d`](https://stellar.expert/explorer/testnet/tx/40809f5d4f54502c14025bd10e58047767a40fdeff36d072cb93fd470ed8e52d) |
 | Payment to a supplier's smart wallet, a `C...` address | [`a93ff3d3`](https://stellar.expert/explorer/testnet/tx/a93ff3d31599efb8ee367b2bb547c91b7c66c14299a81fb6bc28a1af74d4eca7) |
 | The example contract pays a grant to `acme.test` | [`977d0a3c`](https://stellar.expert/explorer/testnet/tx/977d0a3c5c0e2731b90ae50fa39f6bffdc71fd75e9cdfcc3496ed24befeae77a) |
+| `clabs-ether.online` proven from the DNS root key | [`ea811135`](https://stellar.expert/explorer/testnet/tx/ea8111350f71ef3433630e1b9d5f916481471d0b7defdb910e6929a4f95dea92) |
+| A company approves it | [`1a61f8b1`](https://stellar.expert/explorer/testnet/tx/1a61f8b168a2ad1d420772240c028e2cfcdd3c656dacab64a38ab204759e2b89) |
+| The company's account is told its address | [`8ed7df0b`](https://stellar.expert/explorer/testnet/tx/8ed7df0bb2827cc1b77733c4f7fcef480b5d19b88f48729a929fe21ecead95dc) |
+| A clerk pays it 25 XLM, with the real Varial extension | [`8aff756f`](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55) |
 | Two admins, two Varial wallets, approve a domain together | [`3fb0b250`](https://stellar.expert/explorer/testnet/tx/3fb0b250968a0822f6b28d13ff96798a10e66486bcd3097ea2e92be9bb4f22ac) |
 | They change the daily limit | [`8b5aa0b4`](https://stellar.expert/explorer/testnet/tx/8b5aa0b457a3b98433791898a9aa92da260a5274c7e37d8db5244b95bc7effd9) |
 | Live `cloudflare.com` keys checked from the DNS root | [`def85217`](https://stellar.expert/explorer/testnet/tx/def852175b46ec0aa5e02eccba1c2c4cfad86930f9b5b4d255c434dd33a6682c) |
@@ -201,7 +205,7 @@ scripts/submit-chain.sh demo chain.json
 - `prover`: TypeScript tool that fetches a chain over DNS-over-HTTPS and puts it in signing order. It does not check signatures; the library does.
 - `client`: TypeScript code that the app and the demo share: opening an account, reading a company from the ledger, submitting proofs, paying.
 - `web`: the app. It holds no keys: every signature comes from the visitor's wallet. The pattern beside a payment is drawn from the address, one strand for each checked signature. It is decoration, and nothing relies on it.
-- `demo`: the commands above, and the watcher. `.github/workflows/renew.yml` runs it on a schedule to keep a domain's proof valid. It asks for every two hours, and GitHub has started it every five to seven.
+- `demo`: the commands above, and the watcher. `.github/workflows/renew.yml` runs it on a schedule to keep the proof of `clabs-ether.online` valid. It asks for every two hours, and GitHub has started it every five to seven.
 - `examples/grant-payout`: a contract that pays domains, for others to copy.
 - `integration-tests`: the contracts together, as built for release.
 

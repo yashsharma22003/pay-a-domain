@@ -9,6 +9,9 @@ use std::{string::String, vec::Vec};
 /// Captured from cloudflare.com on 2026-12-22 at 12:50:14 UTC.
 const CAPTURED: &str = include_str!("../../fixtures/live_cloudflare_com_2026-12-22.json");
 
+/// A real domain's payment record, captured on 2026-12-29 at 07:15:56 UTC.
+const PAYMENT: &str = include_str!("../../fixtures/live_clabs-ether_online_2026-12-29.json");
+
 struct Live {
     label: String,
     sets: Vec<(Vec<u8>, Vec<u8>)>,
@@ -52,6 +55,30 @@ fn captured_com_chain_verifies() {
     assert!(txt[0][1..].starts_with(b"v=DMARC1;"));
     // Expiry of the TXT signature, the earliest in this chain.
     assert_eq!(expires_at, 1_798_033_814);
+}
+
+#[test]
+fn real_payment_record_verifies() {
+    let live = Live::load(PAYMENT);
+    let proof = |network, now| verify(&TestCrypto, &[ROOT_KSK_2024], &live.steps(), network, now);
+    let key = "85b2ff9c4f7ac5cbf6d580f58fa806c7c36b6fb5420f241a5481f73f5cb7079d";
+    let payment = Payment::Account(hex::decode(key).unwrap().try_into().unwrap());
+    let good = proof(Network::Testnet, live.captured_at).unwrap();
+    assert_eq!(good.payment, payment);
+    assert_eq!(good.signed_at, 1_798_526_832);
+    assert_eq!(good.expires_at, live.captured_at + 7 * 24 * 60 * 60);
+    // The signature on the root keys is the first to expire.
+    let first_expiry = 1_799_539_200;
+    let last = proof(Network::Testnet, first_expiry).unwrap();
+    assert_eq!(last.expires_at, first_expiry);
+    assert_eq!(
+        proof(Network::Testnet, first_expiry + 1).unwrap_err(),
+        Error::Expired
+    );
+    assert_eq!(
+        proof(Network::Public, live.captured_at).unwrap_err(),
+        Error::NoPayment
+    );
 }
 
 #[test]
