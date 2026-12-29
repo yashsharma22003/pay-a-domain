@@ -8,6 +8,8 @@
 
 Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **A real domain has been paid:** on 29 December 2026 a company account sent 25 test XLM to `clabs-ether.online`, after a contract had checked all six signatures from the DNS root key down ([transaction](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55)). The domain belongs to this project. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
 
+![A clerk pays clabs-ether.online 25 test XLM, and the account checks the domain's signatures first](docs/images/paid.png)
+
 ## Why believe it
 
 - **Nobody can change the rules.** The registry has no admin and no upgrade function. The company's own admins cannot send tokens around the payee policy.
@@ -117,10 +119,10 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | Contracts, transactions and refusals | Real, on testnet. The refused payments of the scripted run were signed, sent and stopped by the account |
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger |
-| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payments: one to `clabs-ether.online` that succeeded, and one to a bare address that was refused |
+| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
 | Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
 | Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. The one-day policy is on testnet, and no payment has waited a full day yet |
-| Watcher | It follows `clabs-ether.online` and reports its address to a company account. The warning about a changed address has been shown for test domains |
+| Watcher | It follows `clabs-ether.online`. When that domain changed its address on 29 December 2026, the watcher proved the new one, warned about it and told the company account |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
 [docs/not-yet-real.md](docs/not-yet-real.md) lists what each open point needs, and what a company would still miss.
@@ -174,6 +176,8 @@ Other transactions:
 | A company approves it | [`1a61f8b1`](https://stellar.expert/explorer/testnet/tx/1a61f8b168a2ad1d420772240c028e2cfcdd3c656dacab64a38ab204759e2b89) |
 | The company's account is told its address | [`8ed7df0b`](https://stellar.expert/explorer/testnet/tx/8ed7df0bb2827cc1b77733c4f7fcef480b5d19b88f48729a929fe21ecead95dc) |
 | A clerk pays it 25 XLM, with the real Varial extension | [`8aff756f`](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55) |
+| The domain changes its address. The watcher sees it | [`cd007f0d`](https://stellar.expert/explorer/testnet/tx/cd007f0d8cca94d4a24b90600fb48a2e6ebac11f7a3433ddeae890a9d11922e0) |
+| A clerk pays the new address 20 of Circle's test USDC | [`deef5a34`](https://stellar.expert/explorer/testnet/tx/deef5a34228019dafc45975460548825957552a01ad1e2a953bf40bdc741bd04) |
 | Two admins, two Varial wallets, approve a domain together | [`3fb0b250`](https://stellar.expert/explorer/testnet/tx/3fb0b250968a0822f6b28d13ff96798a10e66486bcd3097ea2e92be9bb4f22ac) |
 | They change the daily limit | [`8b5aa0b4`](https://stellar.expert/explorer/testnet/tx/8b5aa0b457a3b98433791898a9aa92da260a5274c7e37d8db5244b95bc7effd9) |
 | Live `cloudflare.com` keys checked from the DNS root | [`def85217`](https://stellar.expert/explorer/testnet/tx/def852175b46ec0aa5e02eccba1c2c4cfad86930f9b5b4d255c434dd33a6682c) |
@@ -222,7 +226,7 @@ scripts/submit-chain.sh demo chain.json
 
 - The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
 - A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app finds a supplier's earlier address on the ledger, and only if it was used in the last seven days. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
-- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one. Until then, the old address can still be paid while its old signature is valid. The watcher shortens this to minutes for as long as someone runs it.
+- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one, and public DNS servers can give out the old one for as long as an hour. Until then, the old address can still be paid while its old signature is valid. The watcher submits a change at the first sight of it, for as long as someone runs it. In our one real change that was about three minutes after the edit.
 - Deleting the record does not stop payments while its old signature is valid, because the registry has no proof that a record is gone. Publishing `addr=none` does.
 - It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
 - **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck).
