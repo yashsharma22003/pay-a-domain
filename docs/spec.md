@@ -248,7 +248,7 @@ These did not prove that a `_stellar-pay` record on a real domain passes end to 
 
 - `make demo` is a scripted run with no wallet and no real domain: it creates its own accounts on testnet, pays a test domain, shows the attacks failing, and prints every transaction hash.
 - Recorded proofs expire, so the README must say which parts are recorded and which are live. Cloudflare's own documentation example shows a signature valid for only two days, so a scheduled job looks several times a day through the judging period and proves the demo domain again when needed. Anyone may submit proofs, so it needs only a throwaway testnet key.
-- README credits ENS (same technique on Ethereum), PayeeCheck and OpenZeppelin. We claim "first DNSSEC verifier we could find on Stellar", nothing stronger.
+- README credits ENS (same technique on Ethereum), Loaf (same technique on Stellar, for customers who pay a website), PayeeCheck and OpenZeppelin. We do not claim to be the first DNSSEC verifier on Stellar.
 - README says the code is unaudited and testnet only.
 
 ## 12. Added after the first six milestones

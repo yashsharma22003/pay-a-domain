@@ -11,6 +11,12 @@ import { checkUrl, companyUrl, getPaidUrl, openUrl } from "../useRoute.ts";
 /** Checked live on the first page. Its owner has nothing to do with this app. */
 const EXAMPLE = "paypal.com";
 
+/** A company on testnet that paid a real domain, for visitors without an account. */
+const PAID = {
+  account: "CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP",
+  domain: "clabs-ether.online",
+};
+
 export function Home() {
   return (
     <div className="page opening">
@@ -63,6 +69,9 @@ function FindCompany() {
         />
       </label>
       <button disabled={!valid}>Show it</button>
+      <p className="note">
+        No address at hand? <a href={companyUrl(PAID.account, PAID.domain)}>See the company that paid {PAID.domain}</a>
+      </p>
       {companies.length > 0 && (
         <p className="note">
           Seen on this device:{" "}

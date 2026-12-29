@@ -33,7 +33,7 @@ Business email compromise cost its victims [over $3 billion in 2025](https://the
 
 ## How to run
 
-The app is live, so nothing has to be installed. To look around first, open the [company that paid `clabs-ether.online`](https://yashsharma22003.github.io/pay-a-domain/#/company/CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP), without a wallet. The app has a page for each person, and each uses their own [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter), set to Test Net:
+The app is live, so nothing has to be installed. To look around first, open the [company that paid `clabs-ether.online`](https://yashsharma22003.github.io/pay-a-domain/#/company/CBGLHZETAMZJZ77CCTUTNH2EKQKPLQRGBUJB5GZCT4JVYJLPRLKHQEJP/clabs-ether.online), without a wallet. Its list of payments covers the last seven days, and the [transaction](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55) stays on the explorer. The app has a page for each person, and each uses their own [Varial](https://chromewebstore.google.com/detail/bcacfldlkkdogcmkkibnjlakofdplcbk) wallet (formerly Freighter), set to Test Net:
 
 | Who | Where they start | What they do |
 |---|---|---|
@@ -257,7 +257,8 @@ scripts/submit-chain.sh demo chain.json
 
 ## Credits and related work
 
-- [ENS](https://docs.ens.domains/registry/dns) has long checked DNSSEC inside Ethereum contracts. This is the first DNSSEC verifier we could find on Stellar. No ENS code is used here, only some of its test data.
+- [ENS](https://docs.ens.domains/registry/dns) has long checked DNSSEC inside Ethereum contracts. No ENS code is used here, only some of its test data.
+- [Loaf](https://github.com/subheeksh5599/loaf), started in the same week, also checks DNSSEC inside a Stellar contract. It is for customers who pay a website, and it accepts more kinds of keys, so more domains. Pay a Domain is for a company that has to control its own employees: the account itself refuses any payment that is not to an approved, proven domain. No Loaf code is used here.
 - The account, its rules and the spending limit come from [OpenZeppelin's Stellar contracts](https://github.com/OpenZeppelin/stellar-contracts).
 - [PayeeCheck](https://github.com/payeecheck/payeecheck) keeps a directory of verified domains and gives advice. Here there is no directory, and the account enforces the answer.
 - DNS has had its own [`WALLET` record type](https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml), number 262, since 2024, and [TYPE/262](https://github.com/Type262/262) uses it to send funds to domains on other chains. We read a TXT record because any DNS provider can add one. Reading `WALLET` too would need a new registry.
