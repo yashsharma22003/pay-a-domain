@@ -41,7 +41,7 @@ Those runs used the real Varial extension, built from its public source, in two 
 
 **When it goes wrong:** a lost admin key cannot be replaced, and with several admins one lost key blocks the others. The page tells each admin to keep a backup. A link that is too old, or already used, says so.
 
-**Status:** steps 1 to 3 run with the real Varial extension, with one admin in XLM and with two admins in Circle's test USDC. Two admins, each with their own Varial wallet, approved a domain and changed the daily limit on 29 December 2026. Stopping a changed address has run in the automated test only.
+**Status:** steps 1 to 3 run with the real Varial extension, with one admin in XLM and with two admins in Circle's test USDC. Two admins, each with their own Varial wallet, approved a domain and changed the daily limit on 29 December 2026. The same day an admin, on an account with the one-day waiting period, saw the warning about a changed address of `clabs-ether.online` and stopped the domain ([transaction](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1)).
 
 ## Clerk
 
@@ -73,7 +73,7 @@ Sees the suppliers, the payments of the last seven days with their transactions,
 
 Submits each change in a supplier's DNS, renews proofs, and warns people about changed addresses.
 
-**Status:** a scheduled job has run it on a test domain since December 2026. On 29 December 2026 the owner of `clabs-ether.online` changed its record. The watcher proved the new address ([transaction](https://stellar.expert/explorer/testnet/tx/cd007f0d8cca94d4a24b90600fb48a2e6ebac11f7a3433ddeae890a9d11922e0)), warned about it and told the company account. The scheduled job now follows this domain too.
+**Status:** a scheduled job has run it on a test domain since December 2026. On 29 December 2026 the owner of `clabs-ether.online` changed its record twice. The watcher proved each new address ([first](https://stellar.expert/explorer/testnet/tx/cd007f0d8cca94d4a24b90600fb48a2e6ebac11f7a3433ddeae890a9d11922e0), [second](https://stellar.expert/explorer/testnet/tx/626accea3aac055b3138277e729c6179fb5bc2e51867353eb5ec1018c7e3efa8)), warned about it and told the company account. The scheduled job now follows this domain too.
 
 ## Attacker
 

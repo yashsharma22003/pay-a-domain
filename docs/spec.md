@@ -269,7 +269,7 @@ None of these changes a deployed contract.
 - With `ACCOUNT`, it also calls `link` for each new address.
 - It has no special rights and nobody has to trust it. If it stops, we are back to someone submitting proofs by hand.
 - A domain that cannot be read does not hold up the others.
-- The delay is one round plus the time that DNS resolvers keep the old record, often five minutes.
+- The delay is one round plus the time that DNS resolvers keep the old record, often five minutes and up to an hour.
 - **It cannot act on a deleted record.** A missing record is not something the registry accepts a proof of, so the old address stays payable while its old signature is valid. A supplier that wants to stop has to publish `addr=none`.
 
 **Check page.** `#/check/<domain>` in the app says whether any real domain could be paid.
@@ -300,6 +300,25 @@ The account has no way out for its money except a payment to a proven address of
 **When the registry can stop accepting proofs.** The verifier accepts RSA keys of exactly 2048 bits. The root zone signs its records with such a key today. ICANN's [proposal](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) for its next key change, from RSA to P-256, first cuts the root's zone signing key to 1536 bits. ICANN [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. From then on step 2 of every real proof would fail, whatever the top-level domain. Later in the same change the root key itself is replaced, which this registry cannot follow either.
 
 So the first work after the hackathon, before any real money, is a verifier that accepts 1536-bit keys, a registry that follows new root keys, and a slow, visible way for an account to move to a newer registry.
+
+## 14. Words used here
+
+| Word | Meaning |
+|---|---|
+| Record | The line of text a supplier adds to its DNS, at `_stellar-pay.<domain>` |
+| Record set | All records with one name and one type. DNSSEC signs them together |
+| DNSSEC | The part of DNS that signs records, each level vouching for the next: root, `.com`, `acme.com` |
+| DS and DNSKEY | DNS records that hold a fingerprint of a key, and the key itself |
+| Root anchor | The fingerprint of the DNS root's key, given to a registry when it is deployed |
+| Chain, or proof | The six signed record sets from the root's keys to a supplier's record |
+| Binding | What a registry stores after checking a proof: a domain, its address and when that ends |
+| Registry | The contract that checks proofs and stores bindings |
+| Approve | A company's admins allow payments to a domain |
+| Link | Tells a company's account about a domain's proven address. Anyone may do it |
+| Waiting period | How long an account waits before it pays an address that is new to it |
+| Payee policy | The contract that the account asks before each payment |
+| Rule | In the account: who has to sign for one kind of call, and which policies check it |
+| Watcher | A program that submits changes in DNS and warns about them |
 
 ## Sources
 

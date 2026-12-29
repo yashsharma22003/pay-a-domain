@@ -104,6 +104,10 @@ It reads the domains' DNS every two minutes, submits a new record as soon as it 
 
 The change may be real, or someone may have broken into the supplier's DNS. The signatures look the same, so a person has to decide, and the waiting period gives them the time.
 
+![An open company page warns that clabs-ether.online changed its address, 24 hours before the account can pay the new one](docs/images/changed.png)
+
+This is one of the two real changes of `clabs-ether.online`. The open page showed the warning by itself, and the admin [stopped the domain](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1).
+
 - **The company's page** shows the old address, the new one and the time left. Admins get a button to stop paying the domain.
 - **The watcher** prints the same warning. Add `WEBHOOK=https://...` to have it posted to a chat tool such as Slack. It also warns if someone else submitted the change.
 - **Stopping** takes the admins' signatures and works at once. If they approve the domain again later, the wait starts over.
@@ -119,11 +123,13 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | Contracts, transactions and refusals | Real, on testnet. The refused payments of the scripted run were signed, sent and stopped by the account |
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com` and `nic.online` were checked on testnet |
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger |
-| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
+| Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, stopping a domain that changed its address, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
 | Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
 | Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. The one-day policy is on testnet, and no payment has waited a full day yet |
-| Watcher | It follows `clabs-ether.online`. When that domain changed its address on 29 December 2026, the watcher proved the new one, warned about it and told the company account |
+| Watcher | It follows `clabs-ether.online`. That domain changed its address twice on 29 December 2026. Each time the watcher proved the new one, warned about it and told the company account |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
+
+[docs/when-something-goes-wrong.md](docs/when-something-goes-wrong.md) is a plan for the company that uses it.
 
 [docs/not-yet-real.md](docs/not-yet-real.md) lists what each open point needs, and what a company would still miss.
 
@@ -178,6 +184,8 @@ Other transactions:
 | A clerk pays it 25 XLM, with the real Varial extension | [`8aff756f`](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55) |
 | The domain changes its address. The watcher sees it | [`cd007f0d`](https://stellar.expert/explorer/testnet/tx/cd007f0d8cca94d4a24b90600fb48a2e6ebac11f7a3433ddeae890a9d11922e0) |
 | A clerk pays the new address 20 of Circle's test USDC | [`deef5a34`](https://stellar.expert/explorer/testnet/tx/deef5a34228019dafc45975460548825957552a01ad1e2a953bf40bdc741bd04) |
+| The domain changes its address again. The watcher sees it | [`626accea`](https://stellar.expert/explorer/testnet/tx/626accea3aac055b3138277e729c6179fb5bc2e51867353eb5ec1018c7e3efa8) |
+| An admin sees the warning and stops the domain, with the real extension | [`9e46f83b`](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1) |
 | Two admins, two Varial wallets, approve a domain together | [`3fb0b250`](https://stellar.expert/explorer/testnet/tx/3fb0b250968a0822f6b28d13ff96798a10e66486bcd3097ea2e92be9bb4f22ac) |
 | They change the daily limit | [`8b5aa0b4`](https://stellar.expert/explorer/testnet/tx/8b5aa0b457a3b98433791898a9aa92da260a5274c7e37d8db5244b95bc7effd9) |
 | Live `cloudflare.com` keys checked from the DNS root | [`def85217`](https://stellar.expert/explorer/testnet/tx/def852175b46ec0aa5e02eccba1c2c4cfad86930f9b5b4d255c434dd33a6682c) |
@@ -226,7 +234,7 @@ scripts/submit-chain.sh demo chain.json
 
 - The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
 - A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app finds a supplier's earlier address on the ledger, and only if it was used in the last seven days. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
-- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one, and public DNS servers can give out the old one for as long as an hour. Until then, the old address can still be paid while its old signature is valid. The watcher submits a change at the first sight of it, for as long as someone runs it. In our one real change that was about three minutes after the edit.
+- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one, and public DNS servers can give out the old one for as long as an hour. Until then, the old address can still be paid while its old signature is valid. The watcher submits a change at the first sight of it, for as long as someone runs it. In our two real changes that took about three minutes, and at least 13.
 - Deleting the record does not stop payments while its old signature is valid, because the registry has no proof that a record is gone. Publishing `addr=none` does.
 - It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
 - **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck).
