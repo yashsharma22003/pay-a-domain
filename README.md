@@ -46,6 +46,8 @@ One person can try this with two browser profiles, each with its own wallet. The
 
 To see whether a company could be paid this way, [check its domain](https://yashsharma22003.github.io/pay-a-domain/#/check/paypal.com). A contract on testnet checks the live signatures while you wait. It needs no wallet and sends no transaction.
 
+No command here needs an environment variable, a key or an account. Two are optional, for the watcher: `DNS_RESOLVER` picks another DNS service, and `WEBHOOK` posts warnings to a chat tool.
+
 To run the app on your computer you need Node 22.18 or later and `make`:
 
 ```sh
