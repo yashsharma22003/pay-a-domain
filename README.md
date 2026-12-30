@@ -109,7 +109,7 @@ The change may be real, or someone may have broken into the supplier's DNS. The 
 
 ![An open company page warns that clabs-ether.online changed its address, 24 hours before the account can pay the new one](docs/images/changed.png)
 
-This is one of the two real changes of `clabs-ether.online`. The open page showed the warning by itself, and the admin [stopped the domain](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1).
+This is a real change of `clabs-ether.online`, on 29 December 2026. The next day it changed again, and an admin who saw the warning [stopped the domain](https://stellar.expert/explorer/testnet/tx/f8d759b155e129fc8d52b799e51f106dc56f8044dd80daa880cfa9b1a3634d0d).
 
 - **The company's page** shows the old address, the new one and the time left. Admins get a button to stop paying the domain.
 - **The watcher** prints the same warning. Add `WEBHOOK=https://...` to have it posted to a chat tool such as Slack. It also warns if someone else submitted the change.
@@ -129,7 +129,7 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, stopping a domain that changed its address, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
 | Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
 | Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. Both have run on testnet: a clerk [paid `clabs-ether.online` 20 XLM](https://stellar.expert/explorer/testnet/tx/f54d8fc2178634bdfb104a31fe2610169c457ef289a9375f0307b9681ac9ed05) one day after the domain was approved |
-| Watcher | It follows `clabs-ether.online`. That domain changed its address twice on 29 December 2026. Each time the watcher proved the new one, warned about it and told the company account |
+| Watcher | It follows `clabs-ether.online`. That domain changed its address twice on 29 December 2026 and again on 30 December. Each time the watcher proved the new one, warned about it and told the company account |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
 [docs/when-something-goes-wrong.md](docs/when-something-goes-wrong.md) is a plan for the company that uses it.
@@ -182,6 +182,9 @@ Other transactions:
 | The company's account is told its address | [`8dbadf09`](https://stellar.expert/explorer/testnet/tx/8dbadf09391253d21992b8b7d39b5f252ce34f9eb09789fe782362ac83b21ad3) |
 | A clerk pays it 25 XLM, with the real Varial extension | [`abc98fb0`](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e) |
 | A clerk of a company with the one-day wait pays it 20 XLM, a day after the approval | [`f54d8fc2`](https://stellar.expert/explorer/testnet/tx/f54d8fc2178634bdfb104a31fe2610169c457ef289a9375f0307b9681ac9ed05) |
+| The domain changes its address. The watcher sees it | [`a1bc6b3d`](https://stellar.expert/explorer/testnet/tx/a1bc6b3d66337a8fd5a28f4e3c630fe2c6a928a8187fa3cb582703a37d0874f6) |
+| An admin sees the warning and stops the domain | [`f8d759b1`](https://stellar.expert/explorer/testnet/tx/f8d759b155e129fc8d52b799e51f106dc56f8044dd80daa880cfa9b1a3634d0d) |
+| A clerk of another company pays the new address 20 of Circle's test USDC | [`252fa48a`](https://stellar.expert/explorer/testnet/tx/252fa48afd2f2bcd0bcc9363ba3656b4f1d12868f2cc7d5571a9af5a4cba11e2) |
 | Two admins, two Varial wallets, approve it together | [`9d3c4f0f`](https://stellar.expert/explorer/testnet/tx/9d3c4f0fbe1ae59d65aa1f98452f3563581360b763215722c9f616529a4b7e0b) |
 | They change the daily limit | [`92f5f372`](https://stellar.expert/explorer/testnet/tx/92f5f37230c4a0ee79f57d3d05ecc2efb5273d1c1df60c32cd296771e8cf48b8) |
 | Live `ietf.org` keys checked from the DNS root. `.org` signs with RSA-1024 | [`7c279910`](https://stellar.expert/explorer/testnet/tx/7c279910dd23f3ea539742d05675d6deba4c197a6599fe5c4fa7e732618a586d) |
@@ -194,15 +197,7 @@ Other transactions:
 
 ### On the contracts before these
 
-The registry was deployed again on 29 December 2026, so that it accepts more kinds of keys. The policies came along, because each is tied to one registry. Their code did not change. The [first registry](https://stellar.expert/explorer/testnet/contract/CCA2HKOQU4JNJCBNWUHVCXTYOCKGLKDE3MCNEMYBDESF66UNYZIS2PP4) and its [one-day policy](https://stellar.expert/explorer/testnet/contract/CBE5CYIEN444CLJU6PSUPXMEVUWSFTCUTIRXGZDXPCSNOHJIDLLDGFJH) are still on testnet, but the app no longer uses them. These steps ran there, the same day:
-
-| What happened | Transaction |
-|---|---|
-| The first payment to `clabs-ether.online`, 25 XLM | [`8aff756f`](https://stellar.expert/explorer/testnet/tx/8aff756fb6da5a331c3a3259f60dd70db401492f39fe6d9aa38b9230bef7fd55) |
-| The domain changes its address. The watcher sees it | [`cd007f0d`](https://stellar.expert/explorer/testnet/tx/cd007f0d8cca94d4a24b90600fb48a2e6ebac11f7a3433ddeae890a9d11922e0) |
-| A clerk pays the new address 20 of Circle's test USDC | [`deef5a34`](https://stellar.expert/explorer/testnet/tx/deef5a34228019dafc45975460548825957552a01ad1e2a953bf40bdc741bd04) |
-| The domain changes its address again. The watcher sees it | [`626accea`](https://stellar.expert/explorer/testnet/tx/626accea3aac055b3138277e729c6179fb5bc2e51867353eb5ec1018c7e3efa8) |
-| An admin sees the warning and stops the domain, with the real extension | [`9e46f83b`](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1) |
+The registry was deployed again on 29 December 2026, so that it accepts more kinds of keys. The policies came along, because each is tied to one registry. Their code did not change. The [first registry](https://stellar.expert/explorer/testnet/contract/CCA2HKOQU4JNJCBNWUHVCXTYOCKGLKDE3MCNEMYBDESF66UNYZIS2PP4) and its [one-day policy](https://stellar.expert/explorer/testnet/contract/CBE5CYIEN444CLJU6PSUPXMEVUWSFTCUTIRXGZDXPCSNOHJIDLLDGFJH) are still on testnet, but the app no longer uses them. The first payment to `clabs-ether.online`, a changed address, the stop and the USDC payment ran there first, on 29 December.
 
 ## Pay your own domain
 

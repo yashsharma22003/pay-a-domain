@@ -30,4 +30,4 @@ Every approval, removal, change of signer and payment is an event on the ledger,
 
 ## Which parts have been tried
 
-The first row was run on 29 December 2026 on testnet. `clabs-ether.online` changed its address, the watcher and the open company page warned, and an admin [stopped the domain](https://stellar.expert/explorer/testnet/tx/9e46f83b538f4c8553509e305849204e0c453ee2d6078aff4d6db3968ad2cda1) with a day left to wait. The other rows have tests, named in [sections 7](spec.md#7-attacks) and [13](spec.md#13-lost-keys-and-money-that-gets-stuck) of the spec. No company has used this plan yet.
+The first row was run on 30 December 2026 on testnet. `clabs-ether.online` changed its address, the watcher and the open company page warned, and an admin [stopped the domain](https://stellar.expert/explorer/testnet/tx/f8d759b155e129fc8d52b799e51f106dc56f8044dd80daa880cfa9b1a3634d0d) with a day left to wait. The other rows have tests, named in [sections 7](spec.md#7-attacks) and [13](spec.md#13-lost-keys-and-money-that-gets-stuck) of the spec. No company has used this plan yet.
