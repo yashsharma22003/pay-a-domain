@@ -128,7 +128,7 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger. Without a wallet, the account's answer to a payment comes from the network's preview: Stellar runs the account's own checks and sends nothing |
 | Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, stopping a domain that changed its address, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
 | Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
-| Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. The one-day policy is on testnet, and no payment has waited a full day yet |
+| Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. Both have run on testnet: a clerk [paid `clabs-ether.online` 20 XLM](https://stellar.expert/explorer/testnet/tx/f54d8fc2178634bdfb104a31fe2610169c457ef289a9375f0307b9681ac9ed05) one day after the domain was approved |
 | Watcher | It follows `clabs-ether.online`. That domain changed its address twice on 29 December 2026. Each time the watcher proved the new one, warned about it and told the company account |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
@@ -181,6 +181,7 @@ Other transactions:
 | A company approves it | [`221d3927`](https://stellar.expert/explorer/testnet/tx/221d392747c643ad4d060834a3204f42e9257703b2473a40fec0de25de465ad1) |
 | The company's account is told its address | [`8dbadf09`](https://stellar.expert/explorer/testnet/tx/8dbadf09391253d21992b8b7d39b5f252ce34f9eb09789fe782362ac83b21ad3) |
 | A clerk pays it 25 XLM, with the real Varial extension | [`abc98fb0`](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e) |
+| A clerk of a company with the one-day wait pays it 20 XLM, a day after the approval | [`f54d8fc2`](https://stellar.expert/explorer/testnet/tx/f54d8fc2178634bdfb104a31fe2610169c457ef289a9375f0307b9681ac9ed05) |
 | Two admins, two Varial wallets, approve it together | [`9d3c4f0f`](https://stellar.expert/explorer/testnet/tx/9d3c4f0fbe1ae59d65aa1f98452f3563581360b763215722c9f616529a4b7e0b) |
 | They change the daily limit | [`92f5f372`](https://stellar.expert/explorer/testnet/tx/92f5f37230c4a0ee79f57d3d05ecc2efb5273d1c1df60c32cd296771e8cf48b8) |
 | Live `ietf.org` keys checked from the DNS root. `.org` signs with RSA-1024 | [`7c279910`](https://stellar.expert/explorer/testnet/tx/7c279910dd23f3ea539742d05675d6deba4c197a6599fe5c4fa7e732618a586d) |

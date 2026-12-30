@@ -5,9 +5,8 @@ The app contains no simulated roles, no invented data and no money of its own ma
 | # | Part | What is missing | What would make it real |
 |---|---|---|---|
 | 1 | A supplier outside this project | The one real domain that has been paid, `clabs-ether.online`, is our own | A company that adds the record to its own domain |
-| 2 | One-day waiting period | The policy is deployed and accounts use it, but no payment has waited a full day yet | A payment one day after a domain is approved |
-| 3 | Network | Everything runs on Stellar testnet, with money that is worth nothing. Testnet is erased a few times a year | Mainnet, after the points under "Before mainnet" in the README |
-| 4 | Varial | Tested with the extension built from its public source. The copy from the Chrome Web Store has not been tried | One run with the store's version |
+| 2 | Network | Everything runs on Stellar testnet, with money that is worth nothing. Testnet is erased a few times a year | Mainnet, after the points under "Before mainnet" in the README |
+| 3 | Varial | Tested with the extension built from its public source. The copy from the Chrome Web Store has not been tried | One run with the store's version |
 
 Test material that never reaches the app:
 
