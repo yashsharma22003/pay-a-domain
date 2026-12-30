@@ -73,7 +73,7 @@ interface SuppliersProps {
 }
 
 function Suppliers({ company, record, onShow }: SuppliersProps) {
-  const domains = domainsOf(company.history ?? []);
+  const domains = domainsOf(company.history ?? [], company.past);
   const now = useNow();
   /** Still time to stop a payment to an address that nobody expected. */
   const isNew = (changedAt?: Date) =>
@@ -83,7 +83,7 @@ function Suppliers({ company, record, onShow }: SuppliersProps) {
       <h2>Suppliers</h2>
       {domains.length === 0 ? (
         <p>
-          No domain came up in the last seven days.{" "}
+          No domain was paid yet, or came up in the last seven days.{" "}
           {company.roles.includes("admin")
             ? "Enter a supplier’s domain above to approve it."
             : "Enter any domain above to see where it stands."}
@@ -107,7 +107,8 @@ function Suppliers({ company, record, onShow }: SuppliersProps) {
         </ul>
       )}
       <p className="note">
-        The list covers the last seven days. A domain approved earlier still works: enter it above.
+        A domain that was approved over seven days ago and has not been paid is missing here. It
+        still works: enter it above.
       </p>
     </section>
   );

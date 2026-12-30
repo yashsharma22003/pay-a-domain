@@ -165,6 +165,19 @@ test("each role does its part, and the thief gets nothing", async () => {
   // The visitor's page follows by itself.
   await visitor.page.getByText("Stopped", { exact: true }).waitFor();
   assert.match(await visitor.page.locator(".stubs li").innerText(), new RegExp(`^100 XLM\\s+${domain}`));
+
+  // Two weeks later the public node has forgotten all of it. The payment and
+  // the stop still show.
+  const later = await person();
+  await later.page.route("https://soroban-testnet.stellar.org/**", async (route) => {
+    const { id, method } = route.request().postDataJSON();
+    if (method !== "getEvents") return route.fallback();
+    const range = { oldestLedger: 1, latestLedger: 2, cursor: "" };
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result: { events: [], ...range } } });
+  });
+  await later.open(company);
+  await later.page.getByText("Stopped", { exact: true }).waitFor();
+  assert.match(await later.page.locator(".stubs li").innerText(), new RegExp(`^100 XLM\\s+${domain}`));
 });
 
 test("two admins sign everything together, and change the daily limit", async () => {

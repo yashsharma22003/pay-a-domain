@@ -19,7 +19,7 @@ Limits of the product, which are not simulations, are in the README under "Limit
 
 | Area | What a company would need | Status |
 |---|---|---|
-| History | Payments older than seven days | On Stellar's explorers only. Public nodes forget events after seven days |
+| History | Approvals, stops and changes of address older than seven days | On Stellar's explorers only. Public nodes forget events after seven days. The app does list older payments, except those of a clerk who was removed |
 | Phones | A wallet that works in a phone's browser | Checking and reviewing work on phones. Signing needs the Varial extension on a computer |
 | Two of three admins | Admin actions that go on when one key is lost | Every admin has to sign. A threshold needs one more policy contract |
 | Audit | An independent one | None so far |

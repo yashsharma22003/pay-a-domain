@@ -8,6 +8,8 @@ import {
   type CompanyRecord,
   linkedDomain,
   NotACompany,
+  type Past,
+  pastOf,
   type Payee,
   type Payment,
   type Proposal,
@@ -56,7 +58,9 @@ export function useCompany(account: string) {
   const { busy, error, run: act, say } = useAction();
   const [part, setPart] = useState<Part>("slip");
   const [record, setRecord] = useState<CompanyRecord>();
-  const [history, setHistory] = useState<CompanyEvent[]>();
+  const [events, setEvents] = useState<CompanyEvent[]>();
+  /** Payments older than the events. Missing until they are read, or if they cannot be. */
+  const [past, setPast] = useState<Past>();
   const [problem, setProblem] = useState<string>();
   const [supplier, setSupplier] = useState<Supplier>();
   const [attempt, setAttempt] = useState<Attempt>();
@@ -75,7 +79,7 @@ export function useCompany(account: string) {
       companyHistory(account),
     ]);
     setRecord(record);
-    setHistory(history);
+    setEvents(history);
     setProblem(undefined);
     return { record, history };
   }, [account]);
@@ -92,6 +96,26 @@ export function useCompany(account: string) {
     void load();
     return () => clearInterval(timer);
   }, [refresh]);
+
+  const clerks = record?.clerks.map(({ address }) => address).join();
+  useEffect(() => {
+    if (!record) return;
+    let gone = false;
+    const load = () =>
+      pastOf(record).then(
+        (past) => gone || (setPast(past), clearInterval(timer)),
+        (cause: unknown) => console.error(cause),
+      );
+    const timer = setInterval(load, 4 * REFRESH_MS);
+    void load();
+    return () => {
+      gone = true;
+      clearInterval(timer);
+    };
+    // Old payments stay as they are, so they are read once for each group of clerks.
+  }, [record?.account, clerks]);
+
+  const history = useMemo(() => events && together(past, events), [past, events]);
 
   const roles: Role[] = [];
   if (signer && record?.admins.includes(signer.address)) roles.push("admin");
@@ -135,7 +159,7 @@ export function useCompany(account: string) {
       lookup,
       onStellar,
       linked: address !== undefined && (await linkedDomain(account, address)) !== undefined,
-      before: address && lastOther(history, domain, address),
+      before: address && lastOther(together(past, history), domain, address),
     };
   }
 
@@ -277,7 +301,7 @@ export function useCompany(account: string) {
     }, "money");
 
   return {
-    account, record, history, problem, roles, supplier, attempt, busy, error, unread, part,
+    account, record, history, past, problem, roles, supplier, attempt, busy, error, unread, part,
     select, clear, approve, stop, update, renew, pay, ask, deposit, addClerk, removeClerk,
     setLimit, removeOldLimit, proposal,
     forget: () => setAttempt(undefined),
@@ -285,13 +309,24 @@ export function useCompany(account: string) {
   };
 }
 
-/** Domains that came up in the last week, the newest first. */
-export function domainsOf(history: CompanyEvent[]) {
+/** Older payments, then all events of the last week. The two overlap. */
+function together(past: Past | undefined, events: CompanyEvent[]): CompanyEvent[] {
+  const known = new Set(events.map(({ hash }) => hash));
+  return [...(past?.payments ?? []).filter(({ hash }) => !known.has(hash)), ...events];
+}
+
+/** Domains that were paid, or came up in the last week, the newest first. */
+export function domainsOf(history: CompanyEvent[], past?: Past) {
   const domains = new Map<string, DomainRow>();
   for (const event of history) {
     const { domain, type } = event;
-    const row = domains.get(domain) ?? { domain, state: "approved" };
-    row.state = type === "removed" ? "stopped" : "approved";
+    const row = domains.get(domain) ?? {
+      domain,
+      state: past?.stopped.includes(domain) ? "stopped" : "approved",
+    };
+    // A payment says nothing about today. The other events are of the last week.
+    if (type !== "paid") row.state = type === "removed" ? "stopped" : "approved";
+    if (event.type === "paid") row.address = event.address;
     if (event.type === "linked") {
       if (row.address !== undefined && row.address !== event.address) row.changedAt = event.time;
       row.address = event.address;
@@ -313,9 +348,14 @@ interface DomainRow {
 export const paymentsOf = (history: CompanyEvent[]) =>
   history.filter((event) => event.type === "paid").reverse();
 
-/** The newest address that the account knew for a domain, other than this one. */
+/** The address that a domain's current one replaced: known in the last week, or the last one paid. */
 function lastOther(history: CompanyEvent[], domain: string, address: string): string | undefined {
-  const known = history.filter((event) => event.type === "linked" && event.domain === domain);
-  const last = known.findLast((event) => "address" in event && event.address !== address);
-  return last && "address" in last ? last.address : undefined;
+  const addresses = (type: CompanyEvent["type"]) =>
+    history.flatMap((event) =>
+      event.type === type && event.domain === domain && "address" in event ? [event.address] : [],
+    );
+  const paid = addresses("paid").at(-1);
+  return (
+    addresses("linked").findLast((known) => known !== address) ?? (paid === address ? undefined : paid)
+  );
 }

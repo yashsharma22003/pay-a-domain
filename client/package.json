@@ -6,7 +6,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "node --test 'test/*.test.ts'"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"

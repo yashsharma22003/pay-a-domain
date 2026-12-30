@@ -60,7 +60,7 @@ export function PaymentSlip({ company, record, payee: typed, onPayee }: Props) {
   const payable = isAddress(payee) || (state !== undefined && current!.linked && !waiting);
   // Trying is also for addresses that still have to wait, to see the refusal.
   const triable = !isClerk && address !== undefined && record.clerks.length > 0;
-  const approved = domainsOf(history)
+  const approved = domainsOf(history, company.past)
     .filter(({ state }) => state === "approved")
     .map(({ domain }) => domain);
   const same = paymentsOf(history).find(

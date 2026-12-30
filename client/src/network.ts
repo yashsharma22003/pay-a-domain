@@ -132,6 +132,17 @@ export async function fund(address: string): Promise<void> {
 }
 
 /**
+ * Whether the node reports trouble of its own, such as "preflight queue full;
+ * retry later". JSON-RPC reserves these codes for that. The SDK throws the
+ * node's error as it is, which is not an `Error`.
+ */
+function isBusy(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) return false;
+  const code = Number(error.code);
+  return code === -32603 || (code >= -32099 && code <= -32000);
+}
+
+/**
  * Asks a question again if no answer came. The public node drops requests when
  * it is busy. Only for questions: a second transaction could pay twice.
  */
@@ -140,9 +151,13 @@ export async function patient<T>(question: () => Promise<T>): Promise<T> {
     try {
       return await question();
     } catch (error) {
+      const busy = isBusy(error);
       // The node's own answers, such as "not found", are not of this type.
       const unanswered = error instanceof Error && !error.message.startsWith("Account not found");
-      if (!unanswered || attempt === 3) throw error;
+      if (busy && attempt === 6) {
+        throw new Error("Stellar's public node is busy. Try again in a minute.");
+      }
+      if (!busy && (!unanswered || attempt === 3)) throw error;
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
   }
@@ -366,10 +381,11 @@ async function finish(tx: Transaction): Promise<rpc.Api.GetTransactionResponse> 
       if (!sent && !late) {
         const { status, errorResult } = await server.sendTransaction(tx);
         // If an earlier try did arrive, the network refuses the second one.
-        if (status !== "PENDING" && !unanswered) {
-          throw new NotAccepted(`Not accepted: ${status} ${JSON.stringify(errorResult?.toJson())}`);
+        if (status === "ERROR" && !unanswered) {
+          throw new NotAccepted(`Not accepted: ${JSON.stringify(errorResult?.toJson())}`);
         }
-        sent = true;
+        // A full queue took nothing. The same transaction never counts twice.
+        sent = status !== "TRY_AGAIN_LATER";
       }
       const found = await server.getTransaction(hash);
       if (found.status !== rpc.Api.GetTransactionStatus.NOT_FOUND || late) return found;

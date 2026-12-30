@@ -2,14 +2,14 @@ import type { CompanyRecord } from "client";
 import { currencyOf, money, short, transactionUrl, when } from "../text.ts";
 import { type CompanyView, paymentsOf } from "../useCompany.ts";
 
-/** The stubs: every payment of the last week, as the ledger has it. */
+/** The stubs: every payment by today's clerks, as the ledger has it. */
 export function Payments({ company, record }: { company: CompanyView; record: CompanyRecord }) {
   const payments = paymentsOf(company.history ?? []);
   return (
     <section className="stubs">
       <h2>Payments</h2>
       {payments.length === 0 ? (
-        <p>None in the last seven days.</p>
+        <p>{company.past ? "None yet." : "None in the last seven days."}</p>
       ) : (
         <ul>
           {payments.map((event) => (
@@ -29,8 +29,9 @@ export function Payments({ company, record }: { company: CompanyView; record: Co
         </ul>
       )}
       <p className="note">
-        Read from the ledger. Public nodes list the last seven days, and older payments stay on
-        Stellar’s explorers.
+        {company.past
+          ? "Read from the ledger. Payments older than seven days come from Horizon, Stellar’s public archive."
+          : "Read from the ledger, for the last seven days. Older payments are not loaded yet."}
       </p>
     </section>
   );

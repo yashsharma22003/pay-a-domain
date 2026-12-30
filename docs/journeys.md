@@ -61,7 +61,7 @@ Those runs used the real Varial extension, built from its public source, in two 
 - **Starts at:** the same link, without a wallet
 - **Brings:** nothing
 
-1. Sees the suppliers, the payments of the last seven days with their transactions, the balance, the limit, the waiting period and the people. All of it comes from the ledger, so it is the same in every browser.
+1. Sees the suppliers, the payments with their transactions, the balance, the limit, the waiting period and the people. All of it comes from the ledger, so it is the same in every browser.
 2. Enters any Stellar address, or a domain, and asks whether the account would pay it. The network runs the account's own checks as if a clerk had asked, and the page shows the answer. Nothing is sent.
 
 **Status:** run on testnet in a clean browser. The account refused the clerk's own wallet and another address, and allowed `clabs-ether.online`.

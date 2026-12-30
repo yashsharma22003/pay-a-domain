@@ -270,7 +270,7 @@ Only the first one changes a contract.
 - A watcher that has just started has nothing to compare with. With `ACCOUNT`, it warns about every address that is still in its waiting period.
 - Each warning names the domain, the old and the new address, and when the account can pay the new one. It is given once. With `WEBHOOK` it is also posted as `{"text": "..."}`, and tried again each round until it is accepted.
 - The app shows the same, and an admin can stop the domain there. That calls `remove_domain`, which works at once and restarts the wait if the domain is approved again.
-- The app finds the old address in the account's events on the ledger, so every browser shows the same. Public nodes keep events for seven days. After that a change looks like a new supplier's address: the wait is shown, the old address is not.
+- The app finds the old address in the account's events on the ledger, so every browser shows the same. Public nodes keep events for seven days. After that it knows the old address only if the account paid it. Otherwise a change looks like a new supplier's address: the wait is shown, the old address is not.
 - **It is only a warning.** If nobody reads it in time, the new address gets paid.
 
 **Watcher.** The registry cannot see DNS, so after a supplier changes its record someone has to submit the new one. `make watch DOMAINS="..." [ACCOUNT=C...]` does that.

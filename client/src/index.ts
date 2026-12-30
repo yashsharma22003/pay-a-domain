@@ -37,5 +37,6 @@ export {
   NotACompany,
   readCompany,
 } from "./ledger.ts";
+export { type Past, pastOf } from "./past.ts";
 export { complete, cosign, isOpen, type Proposal, readProposal } from "./proposal.ts";
 export { fund, fundAll, keySigner, NETWORK, type Receipt, sendClassic, type Signer } from "./network.ts";
