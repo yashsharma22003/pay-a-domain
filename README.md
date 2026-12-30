@@ -259,12 +259,10 @@ It runs on Stellar testnet and has not been audited, so it should not hold real 
 3. An independent audit of the verifier, the policy and the account.
 4. A trial with a first company from outside the project and a few of its suppliers.
 
-## Credits and related work
+## Credits
 
 - [ENS](https://docs.ens.domains/registry/dns) has long checked DNSSEC inside Ethereum contracts. No ENS code is used here, only some of its test data.
-- [Loaf](https://github.com/subheeksh5599/loaf), started in the same week, also checks DNSSEC inside a Stellar contract. It is for customers who pay a website. Pay a Domain is for a company that has to control its own employees: the account itself refuses any payment that is not to an approved, proven domain. No Loaf code is used here.
 - The account, its rules and the spending limit come from [OpenZeppelin's Stellar contracts](https://github.com/OpenZeppelin/stellar-contracts).
-- [PayeeCheck](https://github.com/payeecheck/payeecheck) keeps a directory of verified domains and gives advice. Here there is no directory, and the account enforces the answer.
 - DNS has had its own [`WALLET` record type](https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml), number 262, since 2024, and [TYPE/262](https://github.com/Type262/262) uses it to send funds to domains on other chains. We read a TXT record because any DNS provider can add one. Reading `WALLET` too would need a new registry.
 - Other test data comes from the RFCs and IANA. See [crates/dnssec/fixtures/README.md](crates/dnssec/fixtures/README.md).
 
