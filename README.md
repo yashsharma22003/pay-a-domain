@@ -4,6 +4,8 @@
 
 **Live app, on Stellar testnet:** https://yashsharma22003.github.io/pay-a-domain/
 
+**Film, under two minutes:** https://youtu.be/gY6_M8hFAAk
+
 ![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
 Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **A real domain has been paid:** on 29 December 2026 a company account sent 25 test XLM to `clabs-ether.online`, after a contract had checked all six signatures from the DNS root key down ([transaction](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e)). The domain belongs to this project. [What runs today](#what-runs-today) has the details.
