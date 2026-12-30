@@ -1,0 +1,20 @@
+# Limits
+
+The short version is in the [README](../README.md#status-and-next-steps). This is the full list.
+
+- The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
+- A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app shows a supplier's earlier address if the account paid it, or was told about it in the last seven days. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
+- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one, and public DNS servers can give out the old one for as long as an hour. Until then, the old address can still be paid while its old signature is valid. The watcher submits a change at the first sight of it, for as long as someone runs it. In two of our real changes that took about three minutes, and at least 13.
+- Deleting the record does not stop payments while its old signature is valid, because the registry has no proof that a record is gone. Publishing `addr=none` does.
+- It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
+- **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](spec.md#13-lost-keys-and-money-that-gets-stuck).
+- **If the registry stops accepting proofs, money in the accounts is stuck** after at most seven days. The registry trusts one root key, KSK-2024, and cannot learn another. ICANN [plans](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) to replace it with a P-256 key, and [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. Its first step, a 1536-bit key for signing the root's records, is something this registry accepts. Once the old root key is retired, it would refuse every real domain.
+- The app reads the last seven days from the public node, and older payments from Horizon, Stellar's public archive. Older payments by a clerk who was removed are missing, and so is a supplier that was approved earlier and never paid. Both are on the ledger, and that supplier can still be paid.
+- With several admins, every admin has to sign every admin action. The first one signs and sends the others a link, which works for about a day. There is no "two of three", so one lost key blocks them all.
+- Changing the daily limit takes two actions: the new limit is added, then the old one is removed. Today's spending starts again from zero under the new limit.
+- The waiting period cannot be changed after the account is opened.
+- The app works with Varial only, so signing needs a computer.
+- The DNS root and the operators of top-level domains are trusted.
+- Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
+- A few top-level domains use keys that this registry does not know. On 29 December 2026, 1,351 of 1,435 were signed, and 1,317 of those with keys it accepts: RSA with SHA-256 and 1024 to 4096 bits (algorithm 8), P-256 (13) and Ed25519 (15). Most of the others use RSA with SHA-512, such as `.swiss` and `.cat`.
+- **Many top-level domains, `.org` among them, still sign with RSA-1024.** That is shorter than the 2048 bits asked for today, and someone who could break such a key could forge a proof for any domain below it. The registry accepts these keys because those domains have no other. The waiting period and the warning apply to a forged address too.

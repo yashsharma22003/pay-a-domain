@@ -6,7 +6,7 @@
 
 ![The account refuses to pay an address that came from an email](docs/images/refused.png)
 
-Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **A real domain has been paid:** on 29 December 2026 a company account sent 25 test XLM to `clabs-ether.online`, after a contract had checked all six signatures from the DNS root key down ([transaction](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e)). The domain belongs to this project. [What is real and what is not](#what-is-real-and-what-is-not) has the details.
+Built for Stellar Hacks: Full Orbit (December 2026). It runs on Stellar testnet and is unaudited. **A real domain has been paid:** on 29 December 2026 a company account sent 25 test XLM to `clabs-ether.online`, after a contract had checked all six signatures from the DNS root key down ([transaction](https://stellar.expert/explorer/testnet/tx/abc98fb0dde29a9b077b4cd816ff3993df837f75472115c48902265f278f635e)). The domain belongs to this project. [What runs today](#what-runs-today) has the details.
 
 ![A clerk pays clabs-ether.online 25 test XLM, and the account checks the domain's signatures first](docs/images/paid.png)
 
@@ -55,7 +55,7 @@ To run the app on your computer you need Node 22.18 or later and `make`:
 make web        # http://localhost:5173
 ```
 
-A scripted run on testnet makes two payments and has six others refused, with a link for each transaction. One program plays every role, with test domains, so it shows what the contracts do and not what a person would. It needs Rust, installed with [rustup](https://rustup.rs), and about five minutes the first time:
+A scripted run on testnet makes two payments and has six others refused, with a link for each transaction. One program plays every role, with test domains. It needs Rust, installed with [rustup](https://rustup.rs), and about five minutes the first time:
 
 ```sh
 make demo
@@ -119,7 +119,7 @@ Other contracts can ask the registry too. [Pay domains from your own contract](d
 
 The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 
-## What is real and what is not
+## What runs today
 
 | Part | Status |
 |---|---|
@@ -127,14 +127,14 @@ The full design, with every rule and attack, is in [docs/spec.md](docs/spec.md).
 | DNSSEC checks from the real root key | Real. The live keys of `cloudflare.com`, `ietf.org`, `nic.ar` and `nic.pg` were checked on testnet |
 | The app | It has no test domains, no keys of its own and no simulated roles. People, limits, suppliers and payments are read from the ledger. Without a wallet, the account's answer to a payment comes from the network's preview: Stellar runs the account's own checks and sends nothing |
 | Varial wallet | Run with the real extension, built from its public source: opening an account, adding XLM and Circle's test USDC, approving `cloudflare.com`, two admins signing together, changing the daily limit, stopping a domain that changed its address, and a clerk's payments: to `clabs-ether.online` in XLM and in USDC, which succeeded, and to a bare address, which was refused |
-| Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain; no other company has published a record yet |
+| Payment record on a real domain | Real. `clabs-ether.online` is proven in the registry that trusts the DNS root key, and has been paid. It is our own domain |
 | Waiting period | One day, or 60 seconds to try it out. The admin chooses when opening the account. Both have run on testnet: a clerk [paid `clabs-ether.online` 20 XLM](https://stellar.expert/explorer/testnet/tx/f54d8fc2178634bdfb104a31fe2610169c457ef289a9375f0307b9681ac9ed05) one day after the domain was approved |
 | Watcher | It follows `clabs-ether.online`. That domain changed its address twice on 29 December 2026 and again on 30 December. Each time the watcher proved the new one, warned about it and told the company account |
 | `.test` domains and TESTUSD | Used by the tests, `make demo` and the scheduled watcher, never by the app. The keys that sign these domains are in this repository, so they prove nothing about real domains |
 
 [docs/when-something-goes-wrong.md](docs/when-something-goes-wrong.md) is a plan for the company that uses it.
 
-[docs/not-yet-real.md](docs/not-yet-real.md) lists what each open point needs, and what a company would still miss.
+[docs/not-yet-real.md](docs/not-yet-real.md) lists the open points and what each one needs.
 
 ## On testnet
 
@@ -238,31 +238,24 @@ scripts/submit-chain.sh demo chain.json
 - A supplier, an admin, a clerk and a reviewer use the app in four separate browsers, on testnet. The supplier proves a domain, the admin approves it, the clerk pays, a scam address is refused, and a changed address is stopped in time. In a second test, two admins sign everything together and change the daily limit. Both tests replace the wallet extension and DNS with stand-ins, which are not in the published app.
 - Random damage: the parser must account for every byte it accepts, no change survives without the keys, and any damaged chain that is still accepted must mean the same thing to the second verifier.
 
-## Limits
+## Status and next steps
 
-- The supplier's domain must use DNSSEC. In October 2026 [about 5%](https://circleid.com/posts/how-dns-hosting-defaults-shape-dnssec-adoption) of domains under generic endings such as `.com` did. At many DNS providers it is one setting.
-- A hacked DNS account at the supplier is delayed by the waiting period, not stopped. Someone has to read the warning and act on it in time. The app shows a supplier's earlier address if the account paid it, or was told about it in the last seven days. The same delay is all there is for stolen admin keys at the company, which can approve a domain of the thief's own.
-- The registry cannot see DNS. After a supplier changes its record, someone has to submit the new one, and public DNS servers can give out the old one for as long as an hour. Until then, the old address can still be paid while its old signature is valid. The watcher submits a change at the first sight of it, for as long as someone runs it. In two of our real changes that took about three minutes, and at least 13.
-- Deleting the record does not stop payments while its old signature is valid, because the registry has no proof that a record is gone. Publishing `addr=none` does.
-- It proves who controls a domain, not the legal name behind it. The company still has to approve the right domain once.
-- **Money leaves an account in one way only:** a payment to a proven address of an approved domain, up to the daily limit. A company should approve a domain of its own on day one. Then it can still move its money out if an admin key is lost, because admin actions need every admin. It can also [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck).
-- **If the registry stops accepting proofs, money in the accounts is stuck** after at most seven days. The registry trusts one root key, KSK-2024, and cannot learn another. ICANN [plans](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/proposal-for-root-zone-ksk-algorithm-rollover-03-02-2026-en.pdf) to replace it with a P-256 key, and [expects to be ready](https://itp.cdn.icann.org/en/files/domain-name-system-dns-engineering/summary-report-proposed-root-ksk-algorithm-rollover-04-05-2026-en.pdf) to start in the second quarter of 2027. The plan is not final. Its first step, a 1536-bit key for signing the root's records, is something this registry accepts. Once the old root key is retired, it would refuse every real domain.
-- The app reads the last seven days from the public node, and older payments from Horizon, Stellar's public archive. Older payments by a clerk who was removed are missing, and so is a supplier that was approved earlier and never paid. Both are on the ledger, and that supplier can still be paid.
-- With several admins, every admin has to sign every admin action. The first one signs and sends the others a link, which works for about a day. There is no "two of three", so one lost key blocks them all.
-- Changing the daily limit takes two actions: the new limit is added, then the old one is removed. Today's spending starts again from zero under the new limit.
-- The waiting period cannot be changed after the account is opened.
-- The app works with Varial only, so signing needs a computer.
-- The DNS root and the operators of top-level domains are trusted.
-- Only domains directly below a top-level domain (`acme.com`, not `acme.co.uk`).
-- A few top-level domains use keys that this registry does not know. On 29 December 2026, 1,351 of 1,435 were signed, and 1,317 of those with keys it accepts: RSA with SHA-256 and 1024 to 4096 bits (algorithm 8), P-256 (13) and Ed25519 (15). Most of the others use RSA with SHA-512, such as `.swiss` and `.cat`.
-- **Many top-level domains, `.org` among them, still sign with RSA-1024.** That is shorter than the 2048 bits asked for today, and someone who could break such a key could forge a proof for any domain below it. The registry accepts these keys because those domains have no other. The waiting period and the warning apply to a forged address too.
+It runs on Stellar testnet and has not been audited, so it should not hold real money yet. To use it, a company should know:
 
-## Before mainnet
+- **Domains.** It works for domains directly below a top-level domain, such as `acme.com`, that use DNSSEC. At many DNS providers that is one setting. Of the 1,351 signed top-level domains, 1,317 work.
+- **A changed address.** The waiting period gives an admin time to read the warning, call the supplier and stop the domain. This is also the protection if someone breaks into the supplier's DNS account.
+- **New records.** The watcher, or anyone else, brings a supplier's change to the registry. In two of our real changes the watcher took about three minutes, and at least 13. A supplier stops payments by publishing `addr=none`.
+- **Money leaves in one way only:** a payment to an approved, proven domain, up to the daily limit. On day one, approve a domain of your own and [set up a backup key](docs/spec.md#13-lost-keys-and-money-that-gets-stuck), in case an admin key is lost.
+- **Signing.** Every admin signs each admin action, with Varial on a computer.
 
-1. Add a way to follow new root keys that needs no trusted admin. Until then no account should hold real money.
-2. Give accounts a way to move to a newer registry, with a long wait that every admin can see.
+[docs/limits.md](docs/limits.md) has the full list, and the spec says [which attacks are stopped, delayed or not stopped](docs/spec.md#7-attacks).
+
+### Before mainnet
+
+1. A registry that follows new DNS root keys without a trusted admin. Today's trusts one root key, which ICANN plans to replace, and [money would be stuck](docs/spec.md#13-lost-keys-and-money-that-gets-stuck) once that key is retired.
+2. A way for accounts to move to a newer registry, with a long wait that every admin can see.
 3. An independent audit of the verifier, the policy and the account.
-4. A trial with one company and a few of its suppliers. Nobody outside the project has used this yet.
+4. A trial with a first company from outside the project and a few of its suppliers.
 
 ## Credits and related work
 

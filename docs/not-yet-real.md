@@ -13,7 +13,7 @@ Test material that never reaches the app:
 - `.test` domains, their public keys (`crates/testchain`) and the registry that trusts them serve the automated tests, `make demo` and the scheduled watcher.
 - `web/test/stand-ins` replaces the wallet and DNS during `make browser-test`. That build goes to a folder of its own and is not published.
 
-Limits of the product, which are not simulations, are in the README under "Limits".
+Limits of the product, which are not simulations, are in [limits.md](limits.md).
 
 ## What is not built
 

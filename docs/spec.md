@@ -177,7 +177,7 @@ The constructor creates exactly three rules. Whoever signs must name the rule th
 | A top-level domain's RSA-1024 key is broken | **Delayed, not stopped.** The thief can forge a proof for any domain below it. The new address still has to wait, and the watcher warns about it | The same as for a hacked DNS account |
 | DNS root or `.com` operator dishonest | **Not stopped.** This is the trust we accept | None |
 
-The last five go in the README as stated limits.
+The last five are covered in [limits.md](limits.md).
 
 ## 8. What I have already checked
 
